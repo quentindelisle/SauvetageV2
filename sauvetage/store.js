@@ -27,9 +27,33 @@ const ENTREES = {
 const ENTREE_ORDER = ['dive','jump','water'];
 const DEFAULT_ENTREE = 'dive';
 function validEntree(e){ return ENTREES[e] ? e : DEFAULT_ENTREE; }
+/* ---------- Épreuve (CCF) : niveau du parcours et taille du mannequin ---------- */
+const MQ = { petit:'Petit mannequin', grand:'Grand mannequin' };
+function validNiv(v){ v = parseInt(v, 10); return v >= 1 && v <= 3 ? v : 0; }
 
 /* ---------- Parcours intégrés (modèles) ---------- */
 const BUILTIN_RAW = [
+  /* ----- Épreuve (CCF) : 150 m, modèles à adapter au bassin ----- */
+  {id:'BCCFP1', ts:1796000000003, name:'CCF · P1 — 4 obstacles + petit mannequin 10 m', data:{nbLongueurs:6, niv:1, mq:'petit', obstacles:{1:[],
+    2:[{id:1,type:'cerceau',dist:12}],
+    3:[{id:2,type:'apnee',dist:0,depl:8}],
+    4:[{id:3,type:'objet',dist:12}],
+    5:[{id:4,type:'cerceau',dist:14}],
+    6:[{id:5,type:'mannequin',dist:15,remorque:10}]}}},
+  {id:'BCCFP2', ts:1796000000002, name:'CCF · P2 — 6 obstacles + petit mannequin 20 m', data:{nbLongueurs:6, niv:2, mq:'petit', obstacles:{
+    1:[{id:1,type:'cerceau',dist:12}],
+    2:[{id:2,type:'apnee',dist:0,depl:10}],
+    3:[{id:3,type:'cerceau',dist:8},{id:4,type:'cerceau',dist:17}],
+    4:[{id:5,type:'tapis',dist:12}],
+    5:[{id:6,type:'objet',dist:12}],
+    6:[{id:7,type:'mannequin',dist:5,remorque:20}]}}},
+  {id:'BCCFP3', ts:1796000000001, name:'CCF · P3 — 6 obstacles + grand mannequin 25 m', data:{nbLongueurs:6, niv:3, mq:'grand', obstacles:{
+    1:[{id:1,type:'cerceau',dist:10},{id:2,type:'cerceau',dist:18}],
+    2:[{id:3,type:'apnee',dist:0,depl:12}],
+    3:[{id:4,type:'tapis',dist:8},{id:5,type:'objet',dist:18}],
+    4:[{id:6,type:'apnee',dist:5,depl:12}],
+    5:[],
+    6:[{id:7,type:'mannequin',dist:0,remorque:25}]}}},
   /* ----- 100 m (4 longueurs) — difficulté croissante ----- */
   {id:'B100N1', ts:1791158400000, name:'100 m · 1 — Découverte', data:{nbLongueurs:4, obstacles:{1:[],
     2:[{id:1,type:'cerceau',dist:12}],
@@ -131,7 +155,10 @@ function normalize(input){
     ts: Number(input.ts) || Date.now(),
     builtin: !!input.builtin,
     entree: validEntree(src.entree || input.entree),
-    n, obstacles
+    n, obstacles,
+    /* niveau de l'épreuve (CCF) : 1, 2, 3 (P1, P2, P3) et taille du mannequin */
+    ...(validNiv(src.niv ?? input.niv) ? { niv: validNiv(src.niv ?? input.niv) } : {}),
+    ...(MQ[src.mq || input.mq] ? { mq: src.mq || input.mq } : {}),
   };
 }
 
@@ -144,7 +171,7 @@ function toExchange(p){
     if(o.type==='mannequin') r.remorque=o.remorque;
     return r;
   }); });
-  return { format:'sauvetage-ca2-parcours', v:2, id:p.id, ts:p.ts, name:p.name, data:{ nbLongueurs:p.n, entree:validEntree(p.entree), obstacles } };
+  return { format:'sauvetage-ca2-parcours', v:2, id:p.id, ts:p.ts, name:p.name, data:{ nbLongueurs:p.n, entree:validEntree(p.entree), obstacles, ...(p.niv ? { niv:p.niv } : {}), ...(p.mq ? { mq:p.mq } : {}) } };
 }
 
 function emptyParcours(n=4){
@@ -265,7 +292,7 @@ function setSetting(k,v){ const s=settings(); s[k]=v; write(K.settings, s); }
 })();
 
 return {
-  POOL, MAX_LEN, MAX_OBS_PER_LEN, TYPES, TYPE_ORDER, ENTREES, ENTREE_ORDER, validEntree,
+  POOL, MAX_LEN, MAX_OBS_PER_LEN, TYPES, TYPE_ORDER, ENTREES, ENTREE_ORDER, validEntree, MQ, validNiv,
   uid, clone, clamp, lenLabel, lenShort,
   normalize, toExchange, emptyParcours, countObstacles, summary, warnings,
   library, findParcours, saveToLibrary, deleteFromLibrary, nameExists,

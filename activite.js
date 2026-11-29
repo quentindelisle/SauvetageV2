@@ -42,6 +42,45 @@ window.SAUV_PILIERS = [
   { id:'libre2', n:'Pilier libre 2', libre:true, c:'', cr:[ {t:'Critère 1', o:''}, {t:'Critère 2', o:''}, {t:'Critère 3', o:''} ] },
 ];
 
+/* ---------- Ateliers d'entraînement (AFL2) : l'élève en choisit un selon le problème identifié ----------
+   n : nom · ico · but : ce qu'on travaille · mat : matériel conseillé · cons : consignes · obj : exemple d'objectif
+   par : parcours simple proposé au départ (l'élève le modifie dans l'éditeur) */
+window.SAUV_ATELIERS = [
+  { id:'glisse', ico:'🐟', n:'Glisse et alignement', but:"Nager allongé, la tête dans l'axe, pour aller plus vite sans se fatiguer.",
+    mat:['Planche', 'Pull-buoy', 'Palmes'], cons:"Battements avec planche, bras tendus, regard vers le fond.\nNage complète en comptant ses coups de bras par longueur.\nChercher à faire moins de coups de bras à la même vitesse.",
+    obj:'Faire 2 coups de bras de moins par longueur sans être plus lent', par:{ n:4, entree:'water', o:[[], [], [], []] } },
+  { id:'vitesse', ico:'⚡', n:'Vitesse de nage', but:'Augmenter sa vitesse de nage de sauveteur.',
+    mat:['Chronomètre (partenaire)'], cons:"25 m vite, récupération 30 s, à répéter.\nGarder la même vitesse sur toutes les répétitions.",
+    obj:'Nager chaque 25 m en moins de … s', par:{ n:2, entree:'dive', o:[[], []] } },
+  { id:'allure', ico:'⏱️', n:'Répartir son effort', but:"Garder une allure régulière jusqu'au bout du parcours.",
+    mat:['Chronomètre (partenaire)'], cons:"Nager 150 m en annonçant un temps par longueur.\nLe partenaire annonce les temps de passage.\nÉcart maximum de 2 s entre la longueur la plus rapide et la plus lente.",
+    obj:'Moins de 2 s d’écart entre mes longueurs', par:{ n:6, entree:'dive', o:[[], [], [], [], [], []] } },
+  { id:'entree', ico:'🤿', n:"Entrée dans l'eau et départ", but:"Partir vite et enchaîner la coulée.",
+    mat:['Plots ou repère à 5 m'], cons:"Départ au signal du partenaire.\nEntrée corps gainé, coulée jusqu'au repère des 5 m, reprise de nage sans arrêt.",
+    obj:'Dépasser le repère des 5 m en coulée à chaque départ', par:{ n:1, entree:'dive', o:[[]] } },
+  { id:'virage', ico:'🔄', n:'Virages et coulées', but:'Ne pas perdre de temps au mur.',
+    mat:['Plots ou repère à 5 m'], cons:"Arriver au mur sans ralentir, pieds au mur, poussée forte.\nCoulée bras tendus jusqu'au repère.",
+    obj:'Aucun arrêt au mur, coulée au-delà de 5 m', par:{ n:4, entree:'water', o:[[], [], [], []] } },
+  { id:'immersion', ico:'⭕', n:'Plongeon canard et passages sous obstacles', but:"Passer sous les obstacles sans les toucher et sans s'arrêter.",
+    mat:['Cerceaux lestés'], cons:"Plongeon canard tête la première, jambes verticales.\nPasser dans le cerceau sans le toucher.\nRemonter en regardant devant et reprendre la nage tout de suite.",
+    obj:'Passer tous les cerceaux sans les toucher ni les saisir', par:{ n:2, entree:'water', o:[[{ type:'cerceau', dist:8 }, { type:'cerceau', dist:17 }], [{ type:'cerceau', dist:12 }]] } },
+  { id:'apnee', ico:'🫧', n:'Apnée', but:"Tenir l'apnée sur la distance prévue en restant efficace.",
+    mat:['Cerceaux lestés ou lignes', 'Plots ou repères'], cons:"Grande inspiration, coulée puis nage sous l'eau.\nAllonger la distance de 2 m quand c'est réussi 2 fois.\nToujours un partenaire qui surveille au bord.",
+    obj:'Réussir 10 m d’apnée 3 fois de suite', par:{ n:2, entree:'water', o:[[{ type:'apnee', dist:0, depl:8 }], [{ type:'apnee', dist:5, depl:10 }]] } },
+  { id:'ramassage', ico:'🧱', n:"Ramasser un objet au fond", but:"Descendre et saisir l'objet du premier coup.",
+    mat:['Objet lesté (brique, anneau)'], cons:"Plongeon canard au-dessus de l'objet.\nSaisir du premier coup, remonter en poussant le fond.\nRepartir sans s'arrêter.",
+    obj:'Saisir l’objet du premier coup à chaque essai', par:{ n:2, entree:'water', o:[[{ type:'objet', dist:12 }], [{ type:'objet', dist:15 }]] } },
+  { id:'remorquage', ico:'🛟', n:'Saisir et remorquer le mannequin', but:'Remorquer vite avec une bonne prise, voies respiratoires hors de l’eau.',
+    mat:['Petit mannequin', 'Grand mannequin'], cons:"Saisir le mannequin sous le menton (jamais par le cou), près de son corps.\nVisage du mannequin toujours hors de l'eau.\nRemorquer sur le dos, battements ou rétropédalage réguliers.",
+    obj:'Remorquer 20 m sans pénalité de prise ni d’immersion', par:{ n:2, entree:'water', o:[[{ type:'mannequin', dist:15, remorque:10 }], [{ type:'mannequin', dist:5, remorque:20 }]] } },
+  { id:'enchainement', ico:'🔗', n:'Enchaîner obstacles et nage', but:'Enchaîner les obstacles sans temps mort.',
+    mat:['Cerceaux lestés', 'Tapis', 'Petit mannequin'], cons:"Mémoriser le parcours (15 s) avant de partir.\nAnticiper l'obstacle suivant dès la remontée.",
+    obj:'Faire le parcours sans arrêt ni pénalité', par:{ n:4, entree:'dive', o:[[{ type:'cerceau', dist:12 }], [{ type:'tapis', dist:12 }], [{ type:'apnee', dist:0, depl:8 }], [{ type:'mannequin', dist:15, remorque:10 }]] } },
+  { id:'libre', ico:'✏️', n:'Mon atelier', but:'Un atelier que je construis moi-même.', mat:[], cons:'', obj:'', par:{ n:2, entree:'water', o:[[], []] } },
+];
+/* matériel proposé à l'étape 3 (l'élève peut en ajouter) */
+window.SAUV_MATERIEL = ['Cerceaux lestés', 'Objet lesté (brique, anneau)', 'Tapis', 'Petit mannequin', 'Grand mannequin', 'Planche', 'Pull-buoy', 'Palmes', 'Frite', 'Lignes d’eau', 'Plots ou repères', 'Chronomètre (partenaire)'];
+
 window.APP_CONFIG = {
   /* ---------- Identité ---------- */
   id: 'sauvetage-ca2-q7v2',          // NE JAMAIS CHANGER après diffusion : sépare les données et filtre les QR
@@ -49,9 +88,10 @@ window.APP_CONFIG = {
   short: 'Sauvetage CA2',
   sub: 'CA2 · Parcours de sauvetage aquatique (bassin 25 m)',
   author: 'Quentin Delisle',
+  url: '',                           // adresse en ligne : sinon saisie une fois dans l'espace enseignant (QR d'accès)
   color: '#0062C4',
   accent: '#F59A1B',
-  version: '1.1.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '1.3.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
 
   /* ---------- Organisation ---------- */
   mode: 'cycle',
@@ -64,11 +104,11 @@ window.APP_CONFIG = {
      Les passages sont remplis par le chrono de parcours (specifique.js) ; les cases restent corrigeables à la main. */
   fields: [
     { id:'tps', label:'Temps du parcours', type:'number', per:'try', unit:'s', step:0.1, dec:1, min:0, max:0, agg:'best', better:'low',
-      help:'Temps total du passage, rempli par le chrono de parcours.' },
+      help:'Temps retenu du passage (chrono + pénalités de 5 s), rempli par le chrono de parcours.' },
     { id:'vit', label:'Vitesse de nage seule', type:'number', per:'try', unit:'m/s', step:0.01, dec:2, min:0, max:0, agg:'mean', better:'high', target:true,
       help:'Nage hors obstacles. Cible = vitesse de nage de sauveteur mesurée au Test S1.' },
-    { id:'rat', label:'Obstacles ratés', type:'counter', per:'try', min:0, max:10, step:1, agg:'sum', better:'low', dec:0,
-      help:'Fautes notées pendant le passage (obstacle raté, mannequin lâché…).' },
+    { id:'rat', label:'Obstacles manqués ou saisis', type:'counter', per:'try', min:0, max:10, step:1, agg:'sum', better:'low', dec:0,
+      help:'Obstacles manqués ou saisis pendant le passage (pénalités de 5 s).' },
     { id:'pil', label:'Critères du pilier observé', type:'number', per:'try', unit:'%', min:0, max:100, step:1, dec:0, agg:'mean', better:'high', show:false,
       help:'Calculé automatiquement : % des 3 critères validés par l\'observateur.' },
     /* une saisie « critères » par pilier : seules celles des piliers programmés dans la leçon s'affichent */

@@ -1,7 +1,25 @@
-# Sauvetage CA2 — V2 (Kit N'EPS, socle 1.0.0)
+# Sauvetage CA2 — V2 (Kit N'EPS, socle 1.5.0)
 
 PWA hors-ligne : parcours de sauvetage aquatique (bassin 25 m), tablette enseignant ↔ tablettes élèves par QR codes.
 Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.0.0** à partir de la V6.1.
+
+## Espace enseignant (socle 1.5)
+
+- **🛠 Préparer le cycle** : Classe & élèves · Groupes · Paramètres du cycle (+ tableau « Programmation du cycle ») · Cibles · Bibliothèque de parcours · Banque de piliers.
+- **📅 Mes leçons** : une tuile par leçon (⏱️ = Test S1) → **🧰 Ma leçon**, outils dans l'ordre : ✏️ Programmer la leçon (titre, passages, évaluation, type Test S1 / Parcours, consignes, piliers, temps d'autonomie) → 🗺️ Parcours du jour (P1/P2…, attribution) → 🧭 Temps d'autonomie → ✅ Appel → 🎭 Rôles → 📲 QR → 🏊 Animation · 📖 Piliers du jour → ✍️ Saisie · ⏱ Outils → 📥 Récupérer → 🏁 Bilan.
+- **📊 Suivi et bilans** : Barème AFL1 · Entraînement AFL2 · Résultats · Bilan par leçon · Classement · Fils rouges · Notes · Export & sauvegarde.
+
+## Temps d'autonomie (V1.3)
+
+Dans « Programmer la leçon » ou « 🧭 Temps d'autonomie » : la leçon prévoit un temps où chaque élève travaille **sa** situation de travail (🎯 Mon entraînement). Le QR de la leçon emporte la dernière situation de chaque élève (faite à la maison ou en classe) vers les tablettes ; l'accueil élève affiche « 🧭 Temps d'autonomie » ; les essais chronométrés (rattachés à la leçon) reviennent avec « 📤 Envoyer mes saisies ». L'outil enseignant liste situation, essais, observation en classe et appréciation de la situation (degrés AFL2).
+
+## Sauvegarde automatique (V1.3, `autosave.js`)
+
+- Copie de sécurité à chaque modification dans un second espace de l'appareil (IndexedDB) : 20 dernières + une par jour sur 30 jours ; **Export & sauvegarde → 🛟 Restaurer une copie** (l'état actuel est copié avant).
+- Stockage persistant demandé au navigateur (installer l'appli sur l'écran d'accueil le garantit sur iPad).
+- Chrome / Edge sur ordinateur : **📁 Choisir le dossier** une fois → `Sauvetage CA2-sauvegarde-auto.neps` réécrit automatiquement + une copie par jour ; après un redémarrage du navigateur, bouton « ▶ Réactiver ».
+- La bibliothèque de parcours est incluse dans les copies et dans le fichier `.neps`.
+- `autosave.js` ne dépend pas de l'activité : candidat pour le socle.
 
 ## Déroulement d'une leçon
 
@@ -12,20 +30,27 @@ Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.
 2. **📲 QR de la leçon** → chaque tablette élève : « Recevoir la leçon » (élèves, groupes, appel, cibles, parcours, piliers, consignes).
 3. **Pendant la leçon (tablette élève)** — 🏊 Parcours du jour (animation), 📖 Piliers du jour, ✍️ Saisie → élève → **⏱️ Chronométrer le passage** : parcours, nageur, observateur, pilier observé ; un top par étape (départ, obstacles, virages, arrivée), ❌ obstacle raté, observation des 3 critères (oui / non), enregistrer → « ↔ On inverse » ou passage suivant.
 4. **📤 Envoyer mes saisies** (QR) → tablette enseignant : **📥 Récupérer les saisies**.
-5. **Bilans** — bilan par leçon (📈 / ⚠️ / 💬, critères collectifs, 📺 projection sans noms), résultats, classement, fils rouges (nageur, observateur ; décision finale de l'enseignant), notes /20, export Excel. **Sauvegarde .json en fin de cycle** (aucune donnée ne quitte les tablettes).
+5. **Pénalités de l'épreuve au chrono** — sur l'obstacle en cours : ❌ manqué / ✋ saisi (mannequin : mauvaise prise, voies respiratoires immergées), 5 s chacune ; 🏳️ abandon ; à l'arrivée, validation obstacle par obstacle + NV (mannequin non ramené, voies resp. toujours immergées). Clavier : F = manqué, S = saisi.
+6. **Barème AFL1 et analyse** — après chaque passage : parcours P1 / P2 / P3 (réglé dans l'éditeur ou estimé), temps retenu, degré du temps F / G, choix et conduite de l'itinéraire, note estimée, temps à gagner pour le degré suivant, et « Où le temps se perd » (vitesse, régularité, chaque obstacle, pénalités, critères du pilier) avec l'atelier conseillé.
+7. **🎯 Mon entraînement (AFL2, élève, en classe ou à la maison sur son téléphone)** — l'élève reçoit la leçon (QR ou fichier de l'ENT), choisit son nom, voit son barème et ses manques, puis crée une situation de travail : 1. problème → 2. atelier → 3. matériel → 4. parcours simple (éditeur) + objectif ; essais chronométrés et analyse ; envoi par fichier (ENT, mail) ou QR en classe → tablette enseignant « 📥 Récupérer les saisies ».
+8. **Bilans** — **📏 Barème AFL1** (meilleur passage sur parcours de l'épreuve, leçons d'évaluation si cochées, déplacement 0–4 et degré de l'itinéraire fixés par l'enseignant), **🎯 Entraînement AFL2** (observations en classe par leçon, appréciation des situations reçues, synthèse : valeur 2 / 4 / 6, degré et points proposés, décision finale, AFL3 = 8 − valeur),  bilan par leçon (📈 / ⚠️ / 💬, critères collectifs, 📺 projection sans noms), résultats, classement, fils rouges (nageur, observateur ; décision finale de l'enseignant), notes /20, export Excel. **Sauvegarde .json en fin de cycle** (aucune donnée ne quitte les tablettes).
 
 ## Fichiers
 
 ```
-index.html, socle.js, outils.js, styles.css, lib/   socle N'EPS (ne pas modifier)
+index.html, socle.js, outils.js, styles.css, lib/   socle N'EPS 1.5.0 (ne pas modifier)
+autosave.js        sauvegarde automatique (générique, chargé après le socle)
 activite.js        configuration : saisies, piliers par défaut, fils rouges, barème, outils
 specifique.js/.css partie propre au sauvetage (programmation, bibliothèque, éditeur, animation, chrono, piliers)
 sauvetage/         modules repris de la V6.1 : store.js (parcours), schema.js (plan), sim.js (animation), chrono.js
+                   + ccf.js (V1.2) : barème de l'épreuve, degrés AFL1/AFL2/AFL3, diagnostic des passages
 sw.js, manifest.webmanifest, icons/, .gitlab-ci.yml
 ```
 
 - Saisies (1 essai = 1 passage) : temps du parcours, vitesse de nage seule (cible = vitesse S1), obstacles ratés, % de critères du pilier observé (calculé), une saisie « critères » par pilier (seules celles des piliers de la leçon s'affichent).
 - Détail de chaque passage (parcours, temps par longueur et par obstacle, observateur, pilier) dans `results[n][élève].x[passage]`.
+- Ateliers d'entraînement (AFL2) et liste de matériel : `SAUV_ATELIERS`, `SAUV_MATERIEL` dans activite.js.
+- Excel : feuilles AFL1, AFL2 et Situations AFL2 en plus de l'export du socle.
 - Note : vitesse (leçons à la cible) 6 · critères des piliers 6 · fil rouge nageur 4 · fil rouge observateur 4 ; les leçons Test S1 ne comptent pas.
 - Données : `localStorage` clé `neps_app_sauvetage-ca2-q7v2` (+ `.chrono` pour le passage en cours) ; bibliothèque de parcours `sauv2.library` (les parcours de la V6 présents sur l'appareil sont recopiés au premier lancement).
 
