@@ -262,3 +262,32 @@ button.sv-pcard.on{border-color:var(--green);background:var(--green-l)}
 .sr-arr{grid-column:1/-1;min-height:70px;font-size:24px}
 .sr-cps{grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-content:space-between}
 .sr-laps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+
+/* ===== V1.4.1 : choix des parcours de la leçon ===== */
+.sv-pick{cursor:pointer}
+.sv-pick:not(.on){opacity:.82}
+.sv-pick.on{background:var(--green-l);outline:4px solid var(--green)}
+.sv-chk{font-weight:900;font-size:14px;color:var(--navy)} .sv-pick.on .sv-chk{color:var(--green)}
+.sv-lcs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.sv-lcs small{font-weight:800;color:var(--grey)}
+.sv-lc{min-width:42px;min-height:38px;border-radius:10px;border:2px solid var(--navy);background:#fff;color:var(--navy);font-weight:900}
+.sv-lc.on{background:var(--green);border-color:var(--green);color:#fff}
+.sv-lc.test:not(.on){border-style:dashed;opacity:.7}
+
+/* ===== V1.5 : déroulement par groupe, chronométrie depuis le parcours ===== */
+.pl-tbl td,.pl-tbl th{white-space:normal;vertical-align:middle}
+.pl-tbl td.pl-t{min-width:80px}
+.pl-t b{font-size:22px;display:block} .pl-t small{font-weight:700;color:var(--grey)}
+.pl-min{display:flex;gap:10px;justify-content:center} .pl-min .lnk{font-size:22px;font-weight:900;color:var(--navy)}
+.pl-cell{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:74px;border:3px solid var(--ac);border-left-width:10px;border-radius:12px;background:#fff;padding:6px;color:var(--ink);text-align:center}
+.pl-cell span{font-size:24px} .pl-cell b{font-size:15px} .pl-cell small{font-size:12px;color:var(--grey);font-weight:700}
+.pl-cell.on{background:var(--green-l);outline:3px solid var(--green)}
+button.pl-cell{cursor:pointer}
+.pl-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.pl-cur td{background:#FFF8D6}
+.pl-timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pl-timer.on b{font-family:var(--mono);font-size:20px;background:#0A1633;color:#7CFC9A;border-radius:10px;padding:4px 10px}
+.pl-home{border-width:4px;width:100%;max-width:900px}
+.pl-now{flex-direction:column;background:var(--ac);border-color:var(--ac);color:#fff;margin:8px 0}
+.pl-now small{font-size:15px;opacity:.95}
+.sv-chr-b{min-height:56px;font-size:18px}

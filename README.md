@@ -13,6 +13,13 @@ Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.
 
 Dans « Programmer la leçon » ou « 🧭 Temps d'autonomie » : la leçon prévoit un temps où chaque élève travaille **sa** situation de travail (🎯 Mon entraînement). Le QR de la leçon emporte la dernière situation de chaque élève (faite à la maison ou en classe) vers les tablettes ; l'accueil élève affiche « 🧭 Temps d'autonomie » ; les essais chronométrés (rattachés à la leçon) reviennent avec « 📤 Envoyer mes saisies ». L'outil enseignant liste situation, essais, observation en classe et appréciation de la situation (degrés AFL2).
 
+## Déroulement par groupe (V1.5)
+
+- **Ma leçon → 📋 Déroulement (groupes)** : des temps successifs (durée réglable) et, pour chaque temps, l'activité de chaque groupe de couleur : échauffement, travail technique (toutes les situations ou une seule), parcours chronométré (tous ou P1, P2…), temps d'autonomie, observation, retour au calme.
+- Modèles : 🔁 rotation technique ↔ parcours (groupe A en technique pendant que B fait le parcours, puis on inverse), rotation à 3 (technique · parcours · autonomie), tous ensemble (technique puis parcours, ou l'inverse) ; + temps, + temps inversé, + échauffement, + retour au calme.
+- Envoyé avec le QR de la leçon : sur la tablette de chaque groupe, l'accueil montre « son » déroulement et l'activité en cours ; minuteur du déroulement (signal à chaque changement de temps), aussi sur la tablette enseignant.
+- **Chronométrie depuis le parcours** : dans la visualisation du parcours (élève ou enseignant), « ⏱️ Chronométrer un élève sur ce parcours » → choix du nageur (groupe ou classe) → chrono → le passage est enregistré dans sa fiche (perfs gardées, envoyées avec « 📤 Envoyer mes saisies »).
+
 ## Travail technique de la nage (V1.4, `sauvetage/technique.js`)
 
 - **Préparer le cycle → 🏊 Situations techniques** : vos situations + une banque de 29 idées (pyramides, amplitude / fréquence, propulsion bras / jambes, équilibration, respiration, coulées et canards, nage d'approche, vitesse, endurance) à copier et adapter.

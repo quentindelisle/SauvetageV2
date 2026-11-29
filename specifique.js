@@ -61,7 +61,7 @@ buildSeance = function(n){
     par: x.kind === 'test' ? [] : x.par.map(packP),
     asg: Object.fromEntries(Object.entries(x.asg).map(([s, pid]) => [s, x.par.findIndex(q => q.id === pid)]).filter(e => e[1] >= 0)),
     pd: Object.fromEntries(x.pil.map(id => { const q = pilier(id); return q ? [id, [q.n, q.c, q.cr.map(c => [c.t, c.o])]] : null; }).filter(Boolean)) };
-  Object.assign(p.sx, seanceCCF(), seanceAuto(n), { tk:x.tk });   // barème, manques, déplacement, retours (§ 15-16) · temps d'autonomie (§ 18)
+  Object.assign(p.sx, seanceCCF(), seanceAuto(n), { tk:x.tk, plan:x.plan && x.plan.t ? x.plan : { t:[] } });   // barème, manques, déplacement, retours (§ 15-16) · temps d'autonomie (§ 18)
   return p;
 };
 const _applySeance = applySeance;
@@ -73,7 +73,7 @@ applySeance = function(p){
     Object.entries(sx.asg || {}).forEach(([s, i]) => { if (x.par[i]) x.asg[s] = x.par[i].id; });
     Object.entries(sx.pd || {}).forEach(([id, a]) => { pilStore()[id] = { n:a[0], c:a[1], cr:a[2].map(c => ({ t:c[0], o:c[1] })) }; });
     S.students.forEach(s => { const g = sx.g && sx.g[s.id]; if (g) s.sx = g; });
-    S.depR = sx.dep || {}; S.dg = sx.dg || {}; S.fb = sx.fb || {}; applyAuto(sx, p.cur); lesson(p.cur).tk = Array.isArray(sx.tk) ? sx.tk : [];
+    S.depR = sx.dep || {}; S.dg = sx.dg || {}; S.fb = sx.fb || {}; applyAuto(sx, p.cur); lesson(p.cur).tk = Array.isArray(sx.tk) ? sx.tk : []; lesson(p.cur).plan = sx.plan && Array.isArray(sx.plan.t) ? sx.plan : { t:[] };
     applyPiliers(); save(); rerender();
   }
   return r;
@@ -253,11 +253,13 @@ async function openChrono(sid, k, keep){
     if (!(await confirmBox('Passage en cours', `Le passage de ${esc(nameOf(CH.sid))} n'est pas enregistré. L'abandonner ?`, 'Abandonner', true))) return;
     CH = null;
   }
-  if (!(CH && CH.n === n && CH.sid === sid && CH.k === k && CH.cid === S.id && !CH.saved)) {
-    let p = defaultParcours(n, sid);
+  const same = CH && CH.n === n && CH.sid === sid && CH.k === k && CH.cid === S.id && !CH.saved;
+  if (!same || (keep && keep.par && !CH.s.taps.length && CH.s.parcours.id !== keep.par.id)) {
+    let p = (keep && keep.par) || defaultParcours(n, sid);
     if (!p) { p = await pickParcoursBox(n, null); if (!p) return; }
     newCH(n, sid, k, p, keep || {});
   }
+  CH.from = keep && keep.from || CH.from || null; persistCH();
   go('chrono');
 }
 function stopChrono(){ if (chTimer) { clearInterval(chTimer); chTimer = null; } try { wakeLock && wakeLock.release(); } catch(e){} wakeLock = null; }
@@ -287,7 +289,8 @@ function finishCard(c){
         ${CH.sit ? `<button class="btn primary" data-action="svSitMore">▶ Nouvel essai</button><button class="btn" data-action="svSitBack">← Ma situation</button>`
         : `${CH.oid && !isOff(attOf(n, CH.oid)) && attOf(n, CH.oid) !== 3 ? `<button class="btn orange" data-action="svSwap">↔ On inverse : ${esc(nameOf(CH.oid))} nage, ${esc(nameOf(CH.sid))} observe</button>` : ''}
         ${more != null ? `<button class="btn primary" data-action="svMore">▶ Passage ${more + 1} de ${esc(nameOf(CH.sid))}</button>` : ''}
-        <button class="btn" data-action="svDone">▦ Retour aux élèves</button>`}</div>`
+        ${CH.from === 'anim' ? `<button class="btn primary" data-action="svChronoPar" data-pid="${esc(CH.s.parcours.id)}">⏱️ Élève suivant sur ce parcours</button>` : ''}
+        <button class="btn" data-action="svDone">${CH.from === 'anim' ? '🏊 Retour au parcours' : '▦ Retour aux élèves'}</button>`}</div>`
       : `<div class="btn-row"><button class="btn green sv-big" data-action="svSave">✓ Enregistrer ${CH.sit ? 'l’essai' : 'le passage'}</button></div>`}</div>`;
 }
 function timelineHTML(c){
@@ -407,13 +410,14 @@ function stopSim(){ if (simOn) { try { Sim.pause(); Sim.setActive(false); } catc
 const backBtn = () => UI.svBackView ? `<button class="btn small" data-action="go" data-view="${UI.svBackView}">← Retour</button>` : isProf() && UI.profUnlocked ? (UI.svBack ? `<button class="btn small" data-action="tab" data-tab="${UI.svBack}">← Retour</button>` : menuBtn) : homeBtn;
 function viewAnim(){
   const n = curLesson(), list = UI.svAnimList || parsOf(n);
-  setTop('🏊 ' + (UI.svAnimList ? 'Voir le parcours' : 'Parcours du jour'), UI.svAnimList ? '' : lessonLabel(n), backBtn());
-  if (!list.length) { $('#main').innerHTML = `<div class="card center"><b>Pas de parcours pour cette leçon.</b><br><span class="muted">${isProf() ? 'Ajoutez-en dans Paramètres du cycle.' : 'Recevez d\'abord la leçon.'}</span></div>`; return; }
+  setTop('🏊 ' + (UI.svAnimList ? 'Voir le parcours' : isTest(n) ? 'Test S1 du jour' : 'Parcours du jour'), UI.svAnimList ? '' : lessonLabel(n) + (isTest(n) ? '' : ' · ' + list.length + ' parcours'), backBtn());
+  if (!list.length) { $('#main').innerHTML = `<div class="card center"><b>Pas de parcours pour la leçon ${n}.</b><br><span class="muted">${isProf() ? 'Choisissez-les dans Ma leçon → 🗺️ Parcours du jour.' : 'Recevez d\'abord la leçon.'}</span>${isProf() && UI.profUnlocked ? '<div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn primary" data-action="tab" data-tab="svPar">🗺️ Choisir les parcours</button></div>' : ''}</div>`; return; }
   const i = Math.min(UI.svAnimI || 0, list.length - 1), p = list[i], x = LP(n);
   const who = UI.svAnimList ? [] : sortedStudents().filter(s => asgOf(n, s.id) === p.id).map(s => nameOf(s.id));
   $('#main').innerHTML = `${list.length > 1 ? `<div class="filters">${list.map((q, j) => `<button class="chip ${j === i ? 'on' : ''}" data-action="svAnimI" data-i="${j}"><span class="dot" style="background:${PCOL[j % PCOL.length]}"></span>P${j + 1} · ${esc(q.name)}</button>`).join('')}</div>` : ''}
     <div class="card"><div class="btn-row spread"><div><h3 style="margin:0">${esc(p.name)}</h3><div class="muted">${p.n} longueur${p.n > 1 ? 's' : ''} (${p.n * 25} m) · ${esc(Store.summary(p))}</div>
       ${!UI.svAnimList && x.par.length > 1 ? `<div class="muted">👥 ${who.length ? esc(who.join(', ')) : 'au choix'}</div>` : ''}</div>
+      ${!UI.svAnimList ? `<div class="btn-row" style="margin-top:8px"><button class="btn orange sv-chr-b" data-action="svChronoPar" data-pid="${esc(p.id)}">⏱️ Chronométrer un élève sur ce parcours</button></div>` : ''}
       <div class="btn-row"><button class="btn green" id="sv-play">▶ Lancer</button><button class="btn ghost" id="sv-sreset">↺ Recommencer</button>
       ${[1, 2, 4].map(v => `<button class="chip ${(UI.svSpeed || 1) === v ? 'on' : ''}" data-action="svSpeed" data-v="${v}">×${v}</button>`).join('')}</div></div>
       <div class="sv-sim-st"><span id="sv-sst">Prêt</span><div class="sv-bar"><i id="sv-sprog"></i></div></div></div>
@@ -534,8 +538,9 @@ function profParcours(){
   const card = (p, user) => `<div class="card sv-lib">${thumb(p)}<div><b>${esc(p.name)}</b><div class="muted small">${p.n} longueur${p.n > 1 ? 's' : ''} · ${esc(Store.summary(p))}</div></div>
     <div class="btn-row"><button class="btn small" data-action="svAnimLib" data-pid="${esc(p.id)}">▶ Voir</button>
       ${user ? `<button class="btn small" data-action="svEdit" data-pid="${esc(p.id)}">✎ Modifier</button>` : ''}<button class="btn small ghost" data-action="svDup" data-pid="${esc(p.id)}">⧉ Dupliquer</button>
-      ${isTest(n) ? '' : `<button class="btn small ${inL(p.id) ? 'green' : 'primary'}" data-action="svToLesson" data-pid="${esc(p.id)}">${inL(p.id) ? '✓ Leçon ' + n : '＋ Leçon ' + n}</button>`}
-      ${user ? `<button class="btn small ghost" data-action="svDelLib" data-pid="${esc(p.id)}">🗑</button>` : ''}</div></div>`;
+      ${user ? `<button class="btn small ghost" data-action="svDelLib" data-pid="${esc(p.id)}">🗑</button>` : ''}</div>
+    <div class="sv-lcs"><small>Leçons :</small>${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(l => { const on = LP(l).par.some(q => q.id === p.id);
+      return `<button class="sv-lc ${on ? 'on' : ''} ${isTest(l) ? 'test' : ''}" data-action="svParL" data-pid="${esc(p.id)}" data-n="${l}" title="${isTest(l) ? 'Leçon ' + l + ' : Test S1' : 'Leçon ' + l}">${l}${isTest(l) ? '⏱️' : ''}</button>`; }).join('')}</div></div>`;
   return `<div class="card"><div class="btn-row"><button class="btn primary" data-action="svNew">＋ Nouveau parcours</button>
       <label class="btn">📂 Importer (.json)<input type="file" id="sv-imp" accept=".json,application/json" multiple hidden></label>
       <button class="btn" data-action="svExport" ${L.user.length ? '' : 'disabled'}>💾 Exporter mes parcours</button></div>
@@ -568,12 +573,17 @@ profLecon = function(){
 };
 /* ---------- 🗺️ Parcours du jour et attribution P1 / P2… ---------- */
 function parDuJourHTML(){
-  const n = curLesson(), x = LP(n), st = sortedStudents();
-  if (x.kind === 'test') return `<div class="card center"><b>⏱️ Leçon Test S1</b> : ${x.tdist} m sans obstacle, pas de parcours à choisir.</div>` + flowNext('svTech', '🏊 Suivant : travail technique');
-  let h = `<div class="card"><div class="btn-row spread"><h3 style="margin:0">Parcours de la leçon ${n}</h3><span class="btn-row"><button class="btn small" data-action="svAddPar">＋ De la bibliothèque</button><button class="btn small primary" data-action="svNewPar">＋ Créer un parcours</button></span></div>
-    ${x.par.length ? `<div class="sv-grid">${x.par.map((p, i) => `<div class="sv-pcard" style="--pc:${PCOL[i % PCOL.length]}">${thumb(p)}<b><span class="sv-pn">P${i + 1}</span> ${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}${(g => g ? ' · ' + CCF.NIV[g.niv].short + (g.sure ? '' : ' ?') : '')(CCF.guessNiv(p))}</small>
-      <small><b>${st.filter(s => x.asg[s.id] === p.id).length}</b> élève(s) attribué(s)</small><span class="btn-row"><button class="btn small" data-action="svAnimDay" data-i="${i}">▶ Voir</button><button class="btn small ghost" data-action="svEditDay" data-pid="${esc(p.id)}">✎</button><button class="btn small ghost" data-action="svRmPar" data-pid="${esc(p.id)}">✕ Retirer</button></span></div>`).join('')}</div>`
-      : '<p class="muted">Aucun parcours : ajoutez-en un (sans parcours, les tablettes proposeront les modèles).</p>'}</div>`;
+  const n = curLesson(), x = LP(n), st = sortedStudents(), lib = Store.library(), pool = [...lib.user, ...lib.builtins];
+  const sel = id => x.par.findIndex(p => p.id === id);
+  let h = x.kind === 'test' ? `<div class="card sv-test"><b>⏱️ La leçon ${n} est programmée en Test S1</b> (${x.tdist} m sans obstacle) : c'est le test qui s'affiche dans la visualisation.
+      <div class="btn-row" style="margin-top:8px"><button class="btn primary" data-action="svKind" data-k="parcours">🏊 En faire une leçon Parcours</button></div></div>` : '';
+  h += `<div class="card"><div class="btn-row spread"><h3 style="margin:0">🗺️ Parcours utilisés dans la leçon ${n} <small class="muted">(${x.par.length})</small></h3>
+      <span class="btn-row">${x.par.length ? `<button class="btn small" data-action="svAnimDay" data-i="0">▶ Visualiser</button>` : ''}<button class="btn small primary" data-action="svNewPar">＋ Créer un parcours</button></span></div>
+    ${x.par.length ? `<div class="sv-grid">${x.par.map((p, i) => `<div class="sv-pcard on" style="--pc:${PCOL[i % PCOL.length]}">${thumb(p)}<b><span class="sv-pn">P${i + 1}</span> ${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}${(g => g ? ' · ' + CCF.NIV[g.niv].short + (g.sure ? '' : ' ?') : '')(CCF.guessNiv(p))}</small>
+      ${x.par.length > 1 ? `<small><b>${st.filter(s => x.asg[s.id] === p.id).length}</b> élève(s) attribué(s)</small>` : ''}<span class="btn-row"><button class="btn small" data-action="svAnimDay" data-i="${i}">▶ Voir</button><button class="btn small ghost" data-action="svEditDay" data-pid="${esc(p.id)}">✎</button>${i ? `<button class="btn small ghost" data-action="svParUp" data-i="${i}">⬅</button>` : ''}<button class="btn small ghost" data-action="svRmPar" data-pid="${esc(p.id)}">✕ Retirer</button></span></div>`).join('')}</div>`
+      : '<p class="muted"><b>Aucun parcours choisi.</b> Touchez ci-dessous le ou les parcours de cette leçon.</p>'}</div>
+    <div class="card"><h3 style="margin-top:0">Choisir dans la bibliothèque <small class="muted">· touchez pour ajouter ou retirer (plusieurs possibles)</small></h3>
+      <div class="sv-grid">${pool.map(p => { const i = sel(p.id); return `<button class="sv-pcard sv-pick ${i >= 0 ? 'on' : ''}" data-action="svParToggle" data-pid="${esc(p.id)}" style="--pc:${i >= 0 ? PCOL[i % PCOL.length] : '#9AA3B5'}">${thumb(p)}<b>${i >= 0 ? `<span class="sv-pn">P${i + 1}</span> ` : ''}${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}</small><span class="sv-chk">${i >= 0 ? '✓ Dans la leçon' : '＋ Ajouter'}</span></button>`; }).join('')}</div></div>`;
   if (x.par.length > 1 && st.length) h += `<div class="card"><h3>🧭 Qui fait quel parcours ?</h3><p class="muted">« Au choix » : le parcours se choisit au chrono. Sinon il se sélectionne tout seul pour l'élève.</p>
     <div class="btn-row"><b>Tout le monde :</b><button class="chip" data-action="svAsgAll" data-pid="">Au choix</button>${x.par.map((p, i) => `<button class="chip" data-action="svAsgAll" data-pid="${esc(p.id)}"><span class="dot" style="background:${PCOL[i % PCOL.length]}"></span>P${i + 1}</button>`).join('')}</div>
     <div class="sv-asg">${st.map(s => `<div class="sv-asg-r">${band(s.id).replace('class="band"', 'class="band inl"')}<span class="st-n">${esc(nameOf(s.id))}</span><span class="btn-row">
@@ -584,17 +594,17 @@ function parDuJourHTML(){
 function cycleOverview(){
   const N = S.settings.nbLessons;
   return `<div class="card"><h3>📅 Programmation du cycle</h3><p class="muted">Touchez une leçon pour la programmer (type, piliers, parcours, temps d'autonomie).</p>
-    <div class="scroll-x"><table class="tbl sv-cyc"><thead><tr><th>Leçon</th><th>Type</th><th>Piliers</th><th>Parcours</th><th>🏊 Technique</th><th>🧭 Autonomie</th><th>État</th></tr></thead><tbody>
+    <div class="scroll-x"><table class="tbl sv-cyc"><thead><tr><th>Leçon</th><th>Type</th><th>Piliers</th><th>Parcours</th><th>🏊 Technique</th><th>📋 Déroulement</th><th>🧭 Autonomie</th><th>État</th></tr></thead><tbody>
     ${Array.from({ length:N }, (_, i) => i + 1).map(l => { const x = LP(l), L = lesson(l);
       return `<tr><td class="nm"><button class="lnk" data-action="openLesson" data-n="${l}" data-tab="lecon">${l}${L.title ? ' · ' + esc(L.title) : ''}${L.ev ? ' 📝' : ''}</button></td>
         <td>${x.kind === 'test' ? `⏱️ Test S1 · ${x.tdist} m` : '🏊 Parcours'}</td><td>${x.pil.map(id => esc(pilier(id)?.n || id)).join(', ') || '—'}</td>
-        <td>${x.kind === 'test' ? '—' : x.par.map((p, j) => `P${j + 1} ${esc(p.name)}`).join('<br>') || '<span class="muted">à choisir</span>'}</td><td>${x.tk.map(t => esc(t.name)).join('<br>') || '—'}</td><td>${x.au.on ? '✓' : '—'}</td><td>${lessonStatus(l).t}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+        <td>${x.kind === 'test' ? '—' : x.par.map((p, j) => `P${j + 1} ${esc(p.name)}`).join('<br>') || '<span class="muted">à choisir</span>'}</td><td>${x.tk.map(t => esc(t.name)).join('<br>') || '—'}</td><td>${x.plan && x.plan.t && x.plan.t.length ? x.plan.t.length + ' temps' : '—'}</td><td>${x.au.on ? '✓' : '—'}</td><td>${lessonStatus(l).t}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 const _profLecons = profLecons;
 profLecons = function(){ return _profLecons().replace("Nombre d'essais par élève", 'Nombre de passages par élève') + cycleOverview(); };
 const _viewProf = viewProf;
 viewProf = function(){
-  const t = UI.profTab, F = { parcours:profParcours, piliers:profPiliers, svPar:parDuJourHTML, svAuto:profAuto, afl1:profAfl1, afl2:profAfl2, tech:profTech, svTech:profSvTech }[t];
+  const t = UI.profTab, F = { parcours:profParcours, piliers:profPiliers, svPar:parDuJourHTML, svAuto:profAuto, afl1:profAfl1, afl2:profAfl2, tech:profTech, svTech:profSvTech, svPlan:profPlan }[t];
   if (F && sectOf(t)) return sectHeader(sectOf(t)) + F();
   return _viewProf();
 };
@@ -605,6 +615,7 @@ profHub = function(){
   const b = (tab, ico, t, sub) => tabOK2(tab) ? `<button class="hub-btn" data-action="tab" data-tab="${tab}"><span class="ico">${ico}</span><b>${t}</b><small>${sub}</small></button>` : '';
   const add = b('svPar', '🗺️', 'Parcours du jour', x.par.length ? x.par.map((p, i) => 'P' + (i + 1) + ' ' + esc(p.name)).join(' · ') : 'à choisir dans la bibliothèque')
     + b('svTech', '🏊', 'Travail technique', x.tk.length ? x.tk.map(t => esc(t.name)).join(' · ') : 'pyramides, amplitude, propulsion…')
+    + b('svPlan', '📋', 'Déroulement par groupe', planOf(n).t.length ? planOf(n).t.length + ' temps · ' + planOf(n).t.reduce((a, t) => a + t.min, 0) + ' min' : 'qui fait quoi, et quand')
     + b('svAuto', '🧭', 'Temps d\'autonomie', x.au.on ? '✓ prévu · ' + autoCount(n) + ' essai(s) reçu(s)' : 'non prévu dans cette leçon');
   const anim = b('svAnim', '🏊', 'Animation du parcours', 'à projeter ou montrer aux élèves') + b('svPdj', '📖', 'Piliers du jour', x.pil.length ? x.pil.map(id => esc(pilier(id)?.n || id)).join(' · ') : 'aucun pilier');
   return h.replace(/(<button class="hub-btn[^"]*" data-action="tab" data-tab="appel">)/, add + '$1').replace(/(<button class="hub-btn[^"]*" data-action="tab" data-tab="saisie">)/, anim + '$1')
@@ -628,7 +639,7 @@ viewHomeEleve = function(){
   const h = _viewHomeEleve(); if (!S.students.length) return h.replace('<button class="btn ghost small" data-action="unlock">', '<button class="btn orange" data-action="go" data-view="train">🎯 Mon entraînement</button><button class="btn ghost small" data-action="unlock">');
   const au = LP(curLesson()).au;
   const tkb = tkMine().length ? `<button class="btn primary sv-big sv-au-b" data-action="go" data-view="tkList">🏊 Travail technique<small>${tkMine().map(t => esc(t.name)).join(' · ')}</small></button>` : '';
-  const add = `${tkb}${au.on ? `<button class="btn orange sv-big sv-au-b" data-action="go" data-view="train">🧭 Temps d'autonomie : ma situation de travail${au.txt ? `<small>${esc(au.txt)}</small>` : ''}</button>` : ''}<div class="btn-row sv-home"><button class="btn primary" data-action="go" data-view="anim">🏊 Parcours du jour</button><button class="btn primary" data-action="go" data-view="pdj">📖 Piliers du jour</button><button class="btn orange" data-action="go" data-view="train">🎯 Mon entraînement</button></div>`;
+  const add = `${planHomeHTML()}${tkb}${au.on ? `<button class="btn orange sv-big sv-au-b" data-action="go" data-view="train">🧭 Temps d'autonomie : ma situation de travail${au.txt ? `<small>${esc(au.txt)}</small>` : ''}</button>` : ''}<div class="btn-row sv-home"><button class="btn primary" data-action="go" data-view="anim">🏊 Parcours du jour</button><button class="btn primary" data-action="go" data-view="pdj">📖 Piliers du jour</button><button class="btn orange" data-action="go" data-view="train">🎯 Mon entraînement</button></div>`;
   const i = h.indexOf('<button class="btn ghost small" data-action="unlock">');
   return i < 0 ? h + add : h.slice(0, i) + add + h.slice(i);
 };
@@ -1159,7 +1170,7 @@ function profAuto(){
         <td>${lvChips('svObs', `data-sid="${s.id}" data-n="${n}"`, o.lv, CCF.AFL2_DEG)}</td>
         <td>${cur ? lvChips('svSitEv', `data-id="${cur.id}"`, ev.lv, CCF.AFL2_DEG) : ''}</td></tr>`; }).join('')}</tbody></table>
     <p class="muted small">Appréciations de 1 à 4 (repères de l'AFL2) : elles alimentent l'onglet 🎯 Entraînement AFL2 (Suivi et bilans). Détail des situations : <button class="btn small" data-action="tab" data-tab="afl2">🎯 Entraînement AFL2</button></p></div>`;
-  return h + flowNext('appel', '✅ Suivant : faire l\'appel');
+  return h + flowNext('svPlan', '📋 Suivant : déroulement par groupe');
 }
 /* =====================================================================
    19. Sauvegardes : la bibliothèque de parcours voyage avec la sauvegarde (.neps et copies automatiques)
@@ -1296,9 +1307,9 @@ function viewTkEd(){
 }
 
 /* ---------- tablettes : liste et fiche du travail technique ---------- */
-const tkMine = () => { const x = LP(curLesson()), g = ROOT.grp; return x.tk.filter(t => !(t.grp || []).length || g == null || t.grp.includes(g)); };
+const tkMine = () => { const x = LP(curLesson()), g = ROOT.grp; return x.tk.filter(t => (!(t.grp || []).length || g == null || t.grp.includes(g))); };
 function viewTkList(){
-  const L = tkMine();
+  const L = UI.tkOnly ? LP(curLesson()).tk.filter(t => t.id === UI.tkOnly) : tkMine();
   setTop('🏊 Travail technique', lessonLabel(curLesson()), isProf() && UI.profUnlocked ? `<button class="btn small" data-action="tab" data-tab="svTech">← Retour</button>` : homeBtn);
   $('#main').innerHTML = L.length ? L.map(t => tkFicheHTML(t, { timer:true, big:true })).join('') : '<div class="card center muted">Pas de travail technique dans cette leçon.</div>';
 }
@@ -1470,6 +1481,132 @@ Object.assign(ACT, {
   svSitTk: () => { const s = sitById(UI.sitId), me = meOk(); if (!s || !s.tk || !me) return; const P = srPlan(Object.assign({}, s.tk, { _sit:s.id }), 0); P.sai = true; openTimer(P, [{ sid:me.sid, nm:nameOf(me.sid) }]); },
 });
 /* =====================================================================
+   21. Déroulement de la leçon : des temps successifs, une activité par groupe
+       (ex. temps 1 : groupe rouge en travail technique, groupe bleu en parcours ; temps 2 : on inverse)
+       + chronométrie des élèves directement depuis le parcours (tablette de groupe)
+   ===================================================================== */
+const ACTS = { echa:{ n:'Échauffement', ico:'🔥', c:'#F07000' }, tech:{ n:'Travail technique', ico:'🏊', c:'#7B4BD8' }, par:{ n:'Parcours chronométré', ico:'🗺️', c:'#0062C4' },
+  auto:{ n:'Temps d\'autonomie', ico:'🧭', c:'#3A9A1E' }, test:{ n:'Test S1', ico:'⏱️', c:'#C2185B' }, obs:{ n:'Observation / rôles', ico:'👀', c:'#0E9AA7' }, calme:{ n:'Retour au calme', ico:'🧘', c:'#5B6478' } };
+const planOf = n => { const x = LP(n); if (!x.plan || !Array.isArray(x.plan.t)) x.plan = { t:[] }; return x.plan; };
+function actInfo(code, n){
+  if (!code) return { ico:'—', n:'—', c:'#C9D1E0', sub:'' };
+  const [k, id] = String(code).split(':'), A = ACTS[k] || { ico:'❔', n:k, c:'#8A94A6' }, x = LP(n);
+  let sub = '';
+  if (k === 'tech') { const t = id ? x.tk.find(q => q.id === id) : null; sub = t ? t.name : x.tk.length ? x.tk.map(q => q.name).join(' · ') : 'à choisir'; }
+  if (k === 'par') { const i = id ? x.par.findIndex(q => q.id === id) : -1; sub = i >= 0 ? `P${i + 1} · ${x.par[i].name}` : x.par.length ? x.par.map((q, j) => 'P' + (j + 1)).join(' / ') : (isTest(n) ? 'test' : 'à choisir'); }
+  return { ...A, sub };
+}
+const grpN = () => Math.max(1, nbGroups());
+function planGen(kind, n){
+  const P = planOf(n), G = grpN(), d = +(UI.plDur || 20), x = LP(n), A = x.tk.length ? 'tech' : 'auto', B = isTest(n) ? 'test' : 'par';
+  const all = v => Array.from({ length:G }, () => v);
+  if (kind === 'rot') P.t = [{ min:d, g:Array.from({ length:G }, (_, g) => g % 2 ? B : A) }, { min:d, g:Array.from({ length:G }, (_, g) => g % 2 ? A : B) }];
+  if (kind === 'rot3') P.t = [0, 1, 2].map(r => ({ min:d, g:Array.from({ length:G }, (_, g) => ['tech', B, 'auto'][(g + r) % 3]) }));
+  if (kind === 'ens') P.t = [{ min:d, g:all(A) }, { min:d, g:all(B) }];
+  if (kind === 'ens2') P.t = [{ min:d, g:all(B) }, { min:d, g:all(A) }];
+  if (kind === 'echa') P.t.unshift({ min:10, g:all('echa') });
+  if (kind === 'calme') P.t.push({ min:5, g:all('calme') });
+  if (kind === 'add') { const l = P.t[P.t.length - 1]; P.t.push({ min:l ? l.min : d, g:l ? l.g.slice() : all('') }); }
+  if (kind === 'swap') P.t.push({ min:(P.t[P.t.length - 1] || {}).min || d, g:(P.t[P.t.length - 1] || { g:all('') }).g.slice().reverse() });
+  P.t.forEach(t => { while (t.g.length < G) t.g.push(t.g[t.g.length - 1] || ''); t.g.length = G; });
+}
+function planTable(n, opts = {}){
+  const P = planOf(n), G = grpN(), my = opts.grp;
+  if (!P.t.length) return '';
+  let start = 0;
+  return `<div class="scroll-x"><table class="tbl pl-tbl"><thead><tr><th>Temps</th>${Array.from({ length:G }, (_, g) => my != null && my !== g ? '' : `<th><span class="dot" style="background:${groupColor(g).c}"></span> ${esc(groupColor(g).n)}</th>`).join('')}${opts.edit ? '<th></th>' : ''}</tr></thead><tbody>
+    ${P.t.map((t, i) => { const a = start; start += t.min; const cur = PL.run && PL.n === n && PL.i === i;
+      return `<tr class="${cur ? 'pl-cur' : ''}"><td class="pl-t"><b>${i + 1}</b><small>${t.min} min${opts.times ? ` · ${a}→${start}` : ''}</small>${opts.edit ? `<span class="pl-min"><button class="lnk" data-action="plMin" data-i="${i}" data-d="-5">−</button><button class="lnk" data-action="plMin" data-i="${i}" data-d="5">＋</button></span>` : ''}</td>
+        ${t.g.map((c, g) => { if (my != null && my !== g) return ''; const A = actInfo(c, n);
+          return `<td><${opts.edit ? `button data-action="plCell" data-i="${i}" data-g="${g}"` : opts.go ? `button data-action="plGo" data-c="${esc(c)}"` : 'div'} class="pl-cell" style="--ac:${A.c}"><span>${A.ico}</span><b>${esc(A.n)}</b>${A.sub ? `<small>${esc(A.sub)}</small>` : ''}</${opts.edit || opts.go ? 'button' : 'div'}></td>`; }).join('')}
+        ${opts.edit ? `<td><button class="btn small ghost" data-action="plRm" data-i="${i}">🗑</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div>`;
+}
+/* minuteur du déroulement (tablette enseignant ou tablette de groupe) */
+const PL = { run:false, n:0, t0:0, i:-1, last:-1 };
+function plState(n){ const P = planOf(n); if (!PL.run || PL.n !== n) return null; const el = (Date.now() - PL.t0) / 1000; let a = 0;
+  for (let i = 0; i < P.t.length; i++) { const b = a + P.t[i].min * 60; if (el < b) return { i, left:b - el, el, tot:P.t.reduce((s, t) => s + t.min * 60, 0) }; a = b; } return { i:P.t.length, left:0, el, done:true }; }
+setInterval(() => {
+  if (!PL.run || !S) return; const st = plState(PL.n); if (!st) return;
+  if (st.i !== PL.i) { const first = PL.i < 0; PL.i = st.i; if (!first) { if (typeof beepEnd === 'function') beepEnd(); toast(st.done ? '🏁 Fin du déroulement' : `🔔 Temps ${st.i + 1} : on change d'activité`, 4000); }
+    if (st.done) PL.run = false; if (['home', 'prof', 'plan'].includes(UI.view) && !$('#modal-root').innerHTML) rerender(); }
+  const el = document.getElementById('pl-left'); if (el && !st.done) el.textContent = `Temps ${st.i + 1} · reste ${Math.floor(st.left / 60)}:${String(Math.floor(st.left % 60)).padStart(2, '0')}`;
+}, 500);
+function plTimerHTML(n){
+  const P = planOf(n), st = plState(n);
+  if (!P.t.length) return '';
+  return `<div class="pl-timer ${st ? 'on' : ''}">${st ? `<b id="pl-left">Temps ${st.i + 1}</b><button class="btn small" data-action="plNext">⏭ Temps suivant</button><button class="btn small ghost" data-action="plStop">⏹ Arrêter</button>`
+    : `<button class="btn small green" data-action="plStart" data-i="0">▶ Lancer le minuteur du déroulement</button><small class="muted">un signal à chaque changement de temps</small>`}</div>`;
+}
+PTABS.svPlan = { n:'Déroulement (groupes)', ico:'📋' };
+{ const T = PSECT.jour.tabs; T.splice(T.indexOf('svAuto') + 1, 0, 'svPlan'); }
+function profPlan(){
+  const n = curLesson(), P = planOf(n), G = grpN(), x = LP(n);
+  return `<div class="card"><div class="btn-row spread"><div><b>📋 Déroulement de la leçon ${n}</b><div class="muted small">Des temps successifs ; pour chaque temps, l'activité de chaque groupe de couleur. Envoyé aux tablettes avec le QR de la leçon : chaque tablette de groupe voit son propre déroulement.</div></div>${plTimerHTML(n)}</div>
+      ${G < 2 ? `<p class="sv-ko">Une seule couleur de groupe pour l'instant : créez les groupes (Préparer le cycle → Groupes) pour faire tourner les activités.</p>` : ''}
+      <div class="form-row"><span>Durée d'un temps (modèles)</span><span class="btn-row">${[10, 15, 20, 25, 30].map(v => `<button class="chip ${+(UI.plDur || 20) === v ? 'on' : ''}" data-action="plDur" data-v="${v}">${v} min</button>`).join('')}</span></div>
+      <div class="btn-row"><b>Modèles :</b><button class="btn small" data-action="plGen" data-k="rot">🔁 Rotation : technique ↔ parcours</button><button class="btn small" data-action="plGen" data-k="rot3">🔄 Rotation à 3 : technique · parcours · autonomie</button>
+        <button class="btn small" data-action="plGen" data-k="ens">👥 Tous ensemble : technique puis parcours</button><button class="btn small" data-action="plGen" data-k="ens2">👥 Tous : parcours puis technique</button></div>
+      ${!x.tk.length ? '<p class="muted small">Aucune situation technique dans la leçon : ajoutez-en dans 🏊 Travail technique (sinon les modèles mettent le temps d\'autonomie).</p>' : ''}</div>
+    ${P.t.length ? `<div class="card">${planTable(n, { edit:true, times:true })}
+      <div class="btn-row" style="margin-top:8px"><button class="btn small" data-action="plGen" data-k="add">＋ Temps</button><button class="btn small" data-action="plGen" data-k="swap">＋ Temps inversé</button><button class="btn small" data-action="plGen" data-k="echa">＋ Échauffement au début</button><button class="btn small" data-action="plGen" data-k="calme">＋ Retour au calme</button><button class="btn small ghost" data-action="plClear">🗑 Tout effacer</button>
+        <span class="muted small">Total : ${P.t.reduce((a, t) => a + t.min, 0)} min · touchez une case pour changer l'activité du groupe</span></div></div>`
+      : '<div class="card center muted">Pas encore de déroulement : partez d\'un modèle ci-dessus.</div>'}` + flowNext('appel', '✅ Suivant : faire l\'appel');
+}
+/* tablette de groupe : « mon déroulement » sur l'accueil */
+function planHomeHTML(){
+  const n = curLesson(), P = planOf(n); if (!P.t.length) return '';
+  const g = ROOT.grp != null && ROOT.grp < grpN() ? ROOT.grp : null, st = plState(n);
+  if (g == null) return `<div class="card pl-home"><b>📋 Déroulement de la leçon</b><div class="muted">De quel groupe est cette tablette ?</div>${groupChips(null)}</div>`;
+  const cur = st && !st.done ? P.t[st.i].g[g] : null;
+  return `<div class="card pl-home" style="border-color:${groupColor(g).c}"><div class="btn-row spread"><b>📋 Déroulement · <span class="dot" style="background:${groupColor(g).c}"></span> groupe ${esc(groupColor(g).n)}</b>${plTimerHTML(n)}</div>
+    ${cur ? `<button class="btn sv-big pl-now" data-action="plGo" data-c="${esc(cur)}" style="--ac:${actInfo(cur, n).c}">Maintenant : ${actInfo(cur, n).ico} ${esc(actInfo(cur, n).n)}<small>${esc(actInfo(cur, n).sub)}</small></button>` : ''}
+    ${planTable(n, { grp:g, go:true, times:true })}<div class="muted small">Touchez une activité pour l'ouvrir. <button class="lnk" data-action="grp" data-g="">Changer de groupe</button></div></div>`;
+}
+
+/* ---------- chronométrer un élève sur un parcours (depuis la visualisation) ---------- */
+function pickSwimmer(n, p){
+  const g = ROOT.grp != null && ROOT.grp < grpN() ? ROOT.grp : null, all = UI.pkAll || g == null;
+  const L = sortedStudents().filter(s => !isOff(attOf(n, s.id)) && (all || (s.grp || 0) === g)), f = fieldById('tps');
+  const m = modal(`<h2>⏱️ Qui nage « ${esc(p.name)} » ?</h2><p class="muted">Le passage est enregistré dans la fiche de l'élève (leçon ${n}) : temps, obstacles, pénalités, observation. Il repart avec « 📤 Envoyer mes saisies ».</p>
+    ${g != null ? `<div class="btn-row"><button class="chip ${!all ? 'on' : ''}" data-pk="0">Groupe ${esc(groupColor(g).n)}</button><button class="chip ${all ? 'on' : ''}" data-pk="1">Toute la classe</button></div>` : ''}
+    <div class="tiles sv-pick">${L.map(s => { const done = Array.from({ length:tries(n) }, (_, j) => rawVal(n, s.id, f, j)).filter(v => v != null).length;
+      return `<button class="tile ${done >= tries(n) ? 'done' : ''}" data-s="${s.id}">${band(s.id)}<span class="name">${esc(nameOf(s.id))}</span><span class="meta">${done}/${tries(n)} passage(s)</span></button>`; }).join('') || '<p class="muted">Aucun élève.</p>'}</div>
+    <div class="btn-row spread" style="margin-top:12px"><span></span><button class="btn ghost" data-x>Annuler</button></div>`, { wide:true });
+  m.querySelector('[data-x]').onclick = closeModal;
+  m.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { UI.pkAll = b.dataset.pk === '1'; closeModal(); pickSwimmer(n, p); });
+  m.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => { closeModal(); const sid = b.dataset.s; let k = nextTry(n, sid);
+    if (k == null) { k = await choiceBox('Tous les passages sont faits', `${esc(nameOf(sid))} a déjà ses ${tries(n)} passages : lequel refaire ?`, Array.from({ length:tries(n) }, (_, j) => ({ label:'Refaire le passage ' + (j + 1), value:j, cls:j ? '' : 'primary' }))); if (k == null) return; }
+    UI.sid = sid; openChrono(sid, k, { par:p, from:'anim' }); });
+}
+Object.assign(ACT, {
+  svChronoPar: d => { const n = curLesson(), p = parsOf(n).find(q => q.id === d.pid) || (CH && CH.s.parcours.id === d.pid ? CH.s.parcours : null); if (!p) return;
+    if (CH && CH.saved) { CH = null; persistCH(); } if (UI.view !== 'anim') { UI.svAnimList = null; go('anim'); } pickSwimmer(n, p); },
+  plDur: d => { UI.plDur = +d.v; rerender(); },
+  plGen: async d => { const P = planOf(curLesson()); if (['rot', 'rot3', 'ens', 'ens2'].includes(d.k) && P.t.length && !(await confirmBox('Remplacer le déroulement ?', 'Le déroulement actuel de cette leçon sera remplacé par le modèle.', 'Remplacer'))) return;
+    planGen(d.k, curLesson()); save(); rerender(); },
+  plClear: async () => { if (await confirmBox('Effacer le déroulement ?', 'Les temps de cette leçon seront supprimés.', 'Effacer', true)) { planOf(curLesson()).t = []; save(); rerender(); } },
+  plRm: d => { planOf(curLesson()).t.splice(+d.i, 1); save(); rerender(); },
+  plMin: d => { const t = planOf(curLesson()).t[+d.i]; t.min = Math.max(5, Math.min(90, t.min + (+d.d))); save(); rerender(); },
+  plCell: d => { const n = curLesson(), x = LP(n), i = +d.i, g = +d.g, P = planOf(n);
+    const opts = [['echa', ''], ['tech', 'toutes les situations'], ...x.tk.map(t => ['tech:' + t.id, t.name]), [isTest(n) ? 'test' : 'par', isTest(n) ? '' : 'parcours au choix / attribués'], ...(isTest(n) ? [] : x.par.map((p, j) => ['par:' + p.id, 'P' + (j + 1) + ' · ' + p.name])), ['auto', ''], ['obs', ''], ['calme', ''], ['', 'aucune']];
+    const m = modal(`<h2>Temps ${i + 1} · <span class="dot" style="background:${groupColor(g).c}"></span> groupe ${esc(groupColor(g).n)}</h2><div class="pl-opts">${opts.map(([c, sub]) => { const A = c ? actInfo(c, n) : { ico:'∅', n:'Rien', c:'#C9D1E0' };
+      return `<button class="pl-cell ${P.t[i].g[g] === c ? 'on' : ''}" style="--ac:${A.c}" data-c="${esc(c)}"><span>${A.ico}</span><b>${esc(A.n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`; }).join('')}</div>
+      <div class="btn-row spread" style="margin-top:12px"><label class="chip"><input type="checkbox" id="pl-swap" checked> inverser automatiquement pour le temps suivant (2 groupes)</label><button class="btn ghost" data-x>Fermer</button></div>`, { wide:true });
+    m.querySelector('[data-x]').onclick = closeModal;
+    m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const old = P.t[i].g[g]; P.t[i].g[g] = b.dataset.c;
+      if (m.querySelector('#pl-swap').checked && grpN() === 2 && P.t[i + 1] && P.t[i + 1].g[1 - g] === old) P.t[i + 1].g[1 - g] = b.dataset.c;
+      save(); closeModal(); rerender(); }); },
+  plStart: d => { const n = curLesson(), P = planOf(n), i = +d.i || 0; const before = P.t.slice(0, i).reduce((a, t) => a + t.min * 60, 0);
+    Object.assign(PL, { run:true, n, t0:Date.now() - before * 1000, i:-1 }); if (typeof keepAwake === 'function') keepAwake(true); if (typeof beepGo === 'function') beepGo(); rerender(); },
+  plNext: () => { const P = planOf(PL.n), st = plState(PL.n); if (!st) return; PL.t0 -= st.left * 1000; },
+  plStop: () => { PL.run = false; PL.i = -1; if (typeof keepAwake === 'function') keepAwake(false); rerender(); },
+  plGo: d => { const [k, id] = String(d.c || '').split(':');
+    if (k === 'tech') { UI.tkOnly = id || null; return go('tkList'); }
+    if (k === 'par' || k === 'test') { UI.svAnimList = null; const L = parsOf(curLesson()); UI.svAnimI = Math.max(0, id ? L.findIndex(p => p.id === id) : 0); UI.svBackView = isProf() ? null : 'home'; return go('anim'); }
+    if (k === 'auto') return go('train');
+    toast(actInfo(d.c, curLesson()).n); },
+});
+/* =====================================================================
    12. Affichage : vues ajoutées au socle
    ===================================================================== */
 const VIEWS = { chrono:viewChrono, anim:viewAnim, pdj:viewPdj, editor:viewEditor, train:viewTrain, sit:viewSit, sitSend:viewSitSend, tkEd:viewTkEd, tkList:viewTkList, tkProj:viewTkProj };
@@ -1492,12 +1629,12 @@ const _tab = ACT.tab;
 const libP = id => Store.findParcours(id);
 Object.assign(ACT, {
   tab: d => { UI.svBack = null; UI.svBackView = null; if (d.tab === 'svAnim') { UI.svAnimList = null; UI.svAnimI = 0; UI.svBack = 'hub'; return go('anim'); } if (d.tab === 'svPdj') { UI.svBack = 'hub'; return go('pdj'); } return _tab(d); },
-  go: d => { if (d.view === 'anim') { UI.svAnimList = null; UI.svAnimI = 0; } UI.svBackView = null; go(d.view); },
+  go: d => { if (d.view === 'anim') { UI.svAnimList = null; UI.svAnimI = 0; } UI.svBackView = null; UI.tkOnly = null; go(d.view); },
   svManual: () => { UI.svManual = !UI.svManual; rerender(); },
   svChrono: d => openChrono(d.sid, +d.k),
   svClose: async () => { if (CH && CH.s.taps.length && !CH.saved && !(await confirmBox('Quitter le chrono ?', 'Le passage en cours n\'est pas enregistré : il sera perdu.', 'Quitter', true))) return;
-    const sid = CH ? CH.sid : null, sit = CH ? CH.sit : null; CH = null; persistCH(); if (sit) return go('sit', { sitId:sit, sitStep:5 }); sid ? go('entry', { sid }) : go('saisie'); },
-  svDone: () => { CH = null; persistCH(); go('saisie'); },
+    const sid = CH ? CH.sid : null, sit = CH ? CH.sit : null, from = CH ? CH.from : null; CH = null; persistCH(); if (from === 'anim') return go('anim'); if (sit) return go('sit', { sitId:sit, sitStep:5 }); sid ? go('entry', { sid }) : go('saisie'); },
+  svDone: () => { const f = CH && CH.from; CH = null; persistCH(); if (f === 'anim') return go('anim'); go('saisie'); },
   svMore: () => { const o = CH, k = nextTry(o.n, o.sid); CH = null; openChrono(o.sid, k, { oid:o.oid, pi:o.pi, to:o.s.timeObstacles }); },
   svSitMore: () => { const o = CH; CH = null; const st = sitById(o.sit); if (st) openSitChrono(st, o.oid); },
   svSitBack: () => { const sit = CH && CH.sit; CH = null; persistCH(); go('sit', { sitId:sit, sitStep:5 }); },
@@ -1560,6 +1697,18 @@ Object.assign(ACT, {
     paintThumbs(); m.querySelector('[data-x]').onclick = () => { closeModal(); rerender(); };
     m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const p = pool[+b.dataset.i], x = LP(n); if (!x.par.some(q => q.id === p.id)) { const c = Store.clone(p); c.builtin = false; x.par.push(c); save(); } b.classList.add('on'); toast('✓ ' + p.name); }); },
   svNewPar: () => openEditor(Store.emptyParcours(4), { isNew:true, toLesson:curLesson(), back:'svPar' }),
+  svParToggle: async d => { const n = curLesson(), x = LP(n), p = libP(d.pid); if (!p) return;
+    const i = x.par.findIndex(q => q.id === p.id);
+    if (i >= 0) { x.par.splice(i, 1); Object.keys(x.asg).forEach(k => { if (x.asg[k] === p.id) delete x.asg[k]; }); }
+    else { if (x.kind === 'test' && !(await confirmBox('Leçon en Test S1', `La leçon ${n} est programmée en Test S1. En faire une leçon Parcours avec « ${esc(p.name)} » ?`, 'Oui, leçon Parcours'))) return;
+      x.kind = 'parcours'; const c = Store.clone(p); c.builtin = false; x.par.push(c); toast(`✓ P${x.par.length} : ${p.name}`); }
+    save(); rerender(); },
+  svParL: async d => { const n = +d.n, x = LP(n), p = libP(d.pid); if (!p) return; const i = x.par.findIndex(q => q.id === p.id);
+    if (i >= 0) { x.par.splice(i, 1); Object.keys(x.asg).forEach(k => { if (x.asg[k] === p.id) delete x.asg[k]; }); }
+    else { if (x.kind === 'test' && !(await confirmBox('Leçon en Test S1', `La leçon ${n} est programmée en Test S1. En faire une leçon Parcours ?`, 'Oui, leçon Parcours'))) return;
+      x.kind = 'parcours'; const c = Store.clone(p); c.builtin = false; x.par.push(c); toast(`✓ Ajouté à la leçon ${n}`); }
+    save(); rerender(); },
+  svParUp: d => { const L = LP(curLesson()).par, i = +d.i; [L[i - 1], L[i]] = [L[i], L[i - 1]]; save(); rerender(); },
   svEditDay: d => { const p = LP(curLesson()).par.find(q => q.id === d.pid); if (p) openEditor(p, { toLesson:curLesson(), back:'svPar' }); },
   svAuOn: () => { const x = LP(curLesson()); x.au.on = !x.au.on; save(); rerender(); },
   svAuTxt: async () => { const x = LP(curLesson()), t = await textBox('Consigne du temps d\'autonomie', x.au.txt); if (t == null) return; x.au.txt = t.slice(0, 200); save(); rerender(); },
