@@ -91,7 +91,7 @@ window.APP_CONFIG = {
   url: '',                           // adresse en ligne : sinon saisie une fois dans l'espace enseignant (QR d'accès)
   color: '#0062C4',
   accent: '#F59A1B',
-  version: '1.3.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '1.4.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
 
   /* ---------- Organisation ---------- */
   mode: 'cycle',
@@ -137,6 +137,8 @@ window.APP_CONFIG = {
 
   /* ---------- Outils de séance ---------- */
   tools: {
+    serie:{ on:true, el:true },        // minuteur de séries (travail technique) : départs décalés, récupérations, temps et coups de bras
+    timer:{ on:true, el:true },
     tirage:{ on:true, el:false },
   },
 };

@@ -248,17 +248,7 @@ function drawObstaclesTop(top){
    const y=m2y(yM,H,pad,LANE_W);
 
    if(obs.type==='cerceau'){
-    ctxT.strokeStyle='rgba(0,0,0,0.85)'; ctxT.lineWidth=3;
-    const r=Math.min(12, (H-2*pad)*0.085); // larger cerceau for readability
-    // cerceau légèrement oblique (pas parfaitement perpendiculaire)
-    const ang = (sim.len%2===1 ? -0.28 : 0.28); // ~16°
-    ctxT.save();
-    ctxT.translate(x,y);
-    ctxT.rotate(ang);
-    ctxT.beginPath();
-    ctxT.arc(0,0,r,Math.PI,0,false);
-    ctxT.stroke();
-    ctxT.restore();
+    /* dessiné après le nageur (drawHoopsTop) : vu de dessus, l'arceau passe au-dessus de lui */
    }else if(obs.type==='apnee'){
     const len=Math.max(18,(obs.depl/POOL_LEN)*PW(W,pad));
     const dir=(li%2===1)?1:-1;
@@ -306,6 +296,47 @@ function drawObstaclesTop(top){
  });
 }
 
+/* ---------- Cerceau lesté : anneau vertical posé au fond (diamètre HOOP_R*2), lesté à sa base.
+   Vu de côté il est presque de profil (léger biais) : le nageur passe DANS l'anneau,
+   moitié arrière dessinée avant lui, moitié avant après lui. Vu de dessus, l'arceau passe au-dessus du nageur. */
+function hoopSideGeom(side, x){
+ const {W,pad,surfaceY,bottomY}=side, ky=(bottomY-surfaceY)/DEPTH, kx=PW(W,pad)/POOL_LEN;
+ const ry=HOOP_R*ky, rx=Math.max(4, HOOP_R*0.34*kx), cy=surfaceY+(DEPTH-HOOP_R)*ky;
+ return { x, cy, rx, ry, base:bottomY };
+}
+function drawHoopSide(side, x, front){
+ const g=hoopSideGeom(side, x), a0=front ? -PI/2 : PI/2, a1=front ? PI/2 : PI*1.5;
+ ctxS.save(); ctxS.lineCap='round';
+ if(!front){   // lest posé au fond
+  ctxS.fillStyle='#455a64'; ctxS.fillRect(g.x-7, g.base-5, 14, 5);
+ }
+ ctxS.strokeStyle='rgba(0,0,0,0.55)'; ctxS.lineWidth=6;
+ ctxS.beginPath(); ctxS.ellipse(g.x, g.cy, g.rx, g.ry, 0, a0, a1); ctxS.stroke();
+ ctxS.strokeStyle=front ? '#ff7a1a' : '#c75a10'; ctxS.lineWidth=3.5;
+ ctxS.beginPath(); ctxS.ellipse(g.x, g.cy, g.rx, g.ry, 0, a0, a1); ctxS.stroke();
+ ctxS.restore();
+}
+function eachHoop(lens, fn){
+ lens.forEach(li => (D.obstacles[li]||[]).forEach(obs => { if(obs.type==='cerceau') fn(li, obs); }));
+}
+function drawHoopsSideFront(side){
+ const {W,pad}=side;
+ eachHoop([sim.len], (li, obs) => drawHoopSide(side, m2x(getXPool(li, obs.dist),W,pad,POOL_LEN), true));
+}
+function drawHoopsTop(top){
+ const {W,H,pad}=top;
+ eachHoop(currentPairLengths(sim.len), (li, obs) => {
+  const x=m2x(getXPool(li, obs.dist),W,pad,POOL_LEN), y=m2y(bandYmeters(li),H,pad,LANE_W);
+  const ry=Math.max(9, (HOOP_R*2/LANE_W)*(H-2*pad)*0.5), rx=Math.max(3, ry*0.28);
+  const ang=(li%2===1 ? -0.28 : 0.28);   // cerceau légèrement oblique (~16°)
+  ctxT.save(); ctxT.translate(x,y); ctxT.rotate(ang); ctxT.lineCap='round';
+  ctxT.fillStyle='#455a64'; ctxT.fillRect(-3, -ry-3, 6, 6); ctxT.fillRect(-3, ry-3, 6, 6);   // lests aux deux pieds
+  ctxT.strokeStyle='rgba(0,0,0,0.55)'; ctxT.lineWidth=5; ctxT.beginPath(); ctxT.ellipse(0,0,rx,ry,0,0,PI*2); ctxT.stroke();
+  ctxT.strokeStyle='#ff7a1a'; ctxT.lineWidth=3; ctxT.beginPath(); ctxT.ellipse(0,0,rx,ry,0,0,PI*2); ctxT.stroke();
+  ctxT.restore();
+ });
+}
+
 function drawObstaclesSide(side){
  const {W,H,pad,surfaceY,bottomY}=side;
  const yAt=(m)=> surfaceY + (m/DEPTH)*(bottomY-surfaceY);
@@ -315,10 +346,7 @@ function drawObstaclesSide(side){
    const xPool=getXPool(li, obs.dist);
    const x=m2x(xPool,W,pad,POOL_LEN);
    if(obs.type==='cerceau'){
-    ctxS.strokeStyle='rgba(0,0,0,0.85)'; ctxS.lineWidth=3;
-    const r=(0.40/POOL_LEN)*PW(W,pad); // 0.4m radius
-    const y=yAt(DEPTH)-2;
-    ctxS.beginPath(); ctxS.arc(x,y,r,Math.PI,0,false); ctxS.stroke();
+    drawHoopSide(side, x, false);   // moitié arrière du cerceau (la moitié avant est dessinée après le nageur)
    }else if(obs.type==='apnee'){
     ctxS.strokeStyle='#00e676'; ctxS.fillStyle='#00e676'; ctxS.lineWidth=5;
     const y=yAt(0.8);
@@ -390,7 +418,8 @@ const easeOut=(u)=>{ u=clamp(u,0,1); return 1-(1-u)*(1-u); };
 const easeIn=(u)=>{ u=clamp(u,0,1); return u*u; };
 const lerp=(a,b,u)=>a+(b-a)*u;
 const laneY=(len)=>(len%2===1)?1.9:0.6;
-const HOOP_D=DEPTH-0.42;         // passage au centre du cerceau lesté
+const HOOP_R=0.40;               // rayon du cerceau lesté (diamètre 80 cm), posé verticalement au fond
+const HOOP_D=DEPTH-HOOP_R;       // profondeur du centre du cerceau : le nageur y passe, corps à l'horizontale
 const FLOOR_D=DEPTH-0.22;        // nageur au fond (ramassage)
 
 /* hauteur « corps » (hb, + vers le bas, relative à la surface) ↔ profondeur en m.
@@ -647,7 +676,7 @@ function initStatuses(){
 }
 
 function leadFor(o){
- if(o.type==='cerceau') return 3.0;
+ if(o.type==='cerceau') return 3.4;
  if(o.type==='objet' || o.type==='mannequin') return 2.6;
  if(o.type==='tapis') return 1.5+0.5;
  return 0;
@@ -664,7 +693,7 @@ function obstacleNearCurrent(){
 function beginAction(o){
  sim.out=null;
  const a={type:o.type, o, pos:o.dist, t:0, s0:sim.s, d0:sim.depth};
- if(o.type==='cerceau'){ a.end=Math.min(WALL, Math.max(o.dist+2.6, sim.s+1.2)); }
+ if(o.type==='cerceau'){ a.end=Math.min(WALL, Math.max(o.dist+3.0, sim.s+1.5)); }
  else if(o.type==='apnee'){ a.start=Math.max(o.dist, sim.s); a.end=Math.min(WALL, o.dist+Math.max(1,o.depl||10)); if(a.end<=a.start+0.3){ o._done=true; return; } }
  else if(o.type==='objet' || o.type==='mannequin'){
   a.phase='down'; a.target=Math.min(WALL-1, Math.max(o.dist, sim.s+0.6)); a.xPool=getXPool(sim.len, o.dist);
@@ -702,12 +731,15 @@ function stepSwim(dt){
 function stepAction(dt){
  const a=sim.action; a.t+=dt;
  if(a.type==='cerceau'){
+  /* canard pour descendre au centre du cerceau, corps horizontal tant qu'il le traverse
+     (sim.s = centre du corps : mains/tête à ≈ +1,2 m, pieds à ≈ −0,95 m), puis remontée orientée */
   sim.s += SPEED.under*dt;
-  const L=Math.max(0.5, a.end-a.s0), u=clamp((sim.s-a.s0)/L,0,1);
-  const uh=clamp((a.pos-a.s0)/L, 0.3, 0.75);
-  sim.depth = u<uh ? lerp(a.d0, HOOP_D, ease(u/uh)) : lerp(HOOP_D, 0.05, ease((u-uh)/(1-uh)));
+  const s=sim.s, sIn=a.pos-1.25, sOut=a.pos+0.95;
+  if(s<sIn) sim.depth=lerp(a.d0, HOOP_D, ease((s-a.s0)/Math.max(0.4, sIn-a.s0)));
+  else if(s<sOut) sim.depth=HOOP_D;
+  else sim.depth=lerp(HOOP_D, 0.05, ease((s-sOut)/Math.max(0.4, a.end-sOut)));
   sim.mode='under';
-  if(u>=1) endAction();
+  if(s>=a.end) endAction();
  }else if(a.type==='apnee'){
   sim.s += SPEED.under*dt;
   const L=a.end-a.start, x=sim.s-a.start, r=Math.min(1.6, L/3), deep=1.0;
@@ -1160,8 +1192,10 @@ function drawAll(){
  drawDetachedCarrySide(side);
  const st=swimmerPose();
  drawSwimmerTop(top, st);
+ drawHoopsTop(top);
  drawSplashTop(top);
  drawSwimmerSide(side, st);
+ drawHoopsSideFront(side);
  drawSplashSide(side);
  onFrame();
 }

@@ -13,6 +13,14 @@ Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.
 
 Dans « Programmer la leçon » ou « 🧭 Temps d'autonomie » : la leçon prévoit un temps où chaque élève travaille **sa** situation de travail (🎯 Mon entraînement). Le QR de la leçon emporte la dernière situation de chaque élève (faite à la maison ou en classe) vers les tablettes ; l'accueil élève affiche « 🧭 Temps d'autonomie » ; les essais chronométrés (rattachés à la leçon) reviennent avec « 📤 Envoyer mes saisies ». L'outil enseignant liste situation, essais, observation en classe et appréciation de la situation (degrés AFL2).
 
+## Travail technique de la nage (V1.4, `sauvetage/technique.js`)
+
+- **Préparer le cycle → 🏊 Situations techniques** : vos situations + une banque de 29 idées (pyramides, amplitude / fréquence, propulsion bras / jambes, équilibration, respiration, coulées et canards, nage d'approche, vitesse, endurance) à copier et adapter.
+- Éditeur : blocs avec nage, partie (complète / jambes / bras), jambes, matériel (planche, pull-buoy, palmes, tuba frontal, plaquettes, frite…), mains (ouvertes / poings fermés / contraste), respiration (2, 3, 4 temps…), coulée ventrale (m), canards par longueur, ce que l'élève saisit (rien, temps, coups de bras, les deux). Séries calculées : n × distance, pyramide (récupération fixe ou proportionnelle aux 25 m nagés), échelle, durée ; repos après chaque répétition ou départ au cycle ; volume et durée estimés (allure de référence réglable).
+- **Ma leçon → 🏊 Travail technique** : situations de la leçon (par groupe), saisie activée ou non, projection, saisies reçues (temps, coups de bras, indice de nage = temps + coups de bras ramené à 25 m).
+- **Tablettes** : « 🏊 Travail technique » (fiches lisibles au bord du bassin) et outil **⏱️ Minuteur de séries** pour le groupe : départs décalés, récupérations ou départ au cycle décomptés avec bips, bouton « Arrivée » par nageur, coups de bras, indice ; les temps partent avec « 📤 Envoyer mes saisies ».
+- **Mon entraînement** : les situations techniques sont aussi des ateliers ; l'élève adapte la série et fait ses essais avec le minuteur.
+
 ## Sauvegarde automatique (V1.3, `autosave.js`)
 
 - Copie de sécurité à chaque modification dans un second espace de l'appareil (IndexedDB) : 20 dernières + une par jour sur 30 jours ; **Export & sauvegarde → 🛟 Restaurer une copie** (l'état actuel est copié avant).
