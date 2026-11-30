@@ -1204,24 +1204,30 @@ function tkRepsTable(b, big){
     ${R.map((x, i) => `<tr><td>${i + 1}</td><td class="tk-wrap"><b>${esc(TECH.repTxt(b, x).split(' — ')[0])}</b>${x.q ? `<div class="tk-q">${esc(x.q)}</div>` : ''}</td><td>${esc(TECH.recTxt(b, x, i === R.length - 1)) || 'fin'}</td></tr>`).join('')}</tbody></table>`;
 }
 /* ---------- impression / PDF : fiche élève prête à l'emploi ---------- */
-function tkPrintHTML(t, ctx){
+function tkPrintHTML(t, ctx, sec){
   const F = TECH.FAM[t.fam] || {};
-  return `<section class="pr-page"><header class="pr-h"><div><div class="pr-fam">${F.ico || ''} ${esc(F.n || '')}</div><h1>${esc(t.name)}</h1>${t.but ? `<p class="pr-but">🎯 ${esc(t.but)}</p>` : ''}</div>
-      <div class="pr-id"><div>${esc(ctx)}</div><div>Nom : ………………………………</div><div>Date : ……………</div></div></header>
+  return `<${sec ? 'div class="pr-sec"' : 'section class="pr-page"'}><header class="pr-h"><div><div class="pr-fam">${F.ico || ''} ${esc(F.n || '')}</div><h1>${esc(t.name)}</h1>${t.but ? `<p class="pr-but">🎯 ${esc(t.but)}</p>` : ''}</div>
+      <div class="pr-id">${esc(ctx)}</div></header>
     ${t.cons ? `<div class="pr-box"><b>Consignes</b><ul>${t.cons.split('\n').filter(Boolean).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}
-    ${(t.blocs || []).map((b, i) => { const R = b.reps, Q = [...TECH.blocQ(b), b.note].filter(Boolean), m = b.mesure;
+    ${(t.blocs || []).map((b, i) => { const R = b.reps, Q = [...TECH.blocQ(b), b.note].filter(Boolean);
       return `<div class="pr-bloc"><h2>${t.blocs.length > 1 ? `${i + 1}. ` : ''}${esc(b.titre || 'Série')} <small>${TECH.distOf(b) ? TECH.distOf(b) + ' m' : ''}${b.cyc ? ' · départ toutes les ' + TECH.allureTxt(b.cyc) : ''}</small></h2>
         ${Q.length ? `<p class="pr-q">👉 ${Q.map(q => esc(q.charAt(0).toUpperCase() + q.slice(1))).join(' · ')}</p>` : ''}
-        <table class="pr-t"><thead><tr><th>✓</th><th>#</th><th>Travail</th><th>${b.cyc ? 'Départ' : 'Récup.'}</th>${m === 'temps' || m === 'tc' ? '<th>Temps</th>' : ''}${m === 'coups' || m === 'tc' ? '<th>Coups de bras</th>' : ''}</tr></thead><tbody>
-        ${R.map((x, j) => `<tr><td class="pr-ck">☐</td><td>${j + 1}</td><td class="pr-w"><b>${esc(TECH.repTxt(b, x).split(' — ')[0])}</b>${x.q ? `<div>${esc(x.q)}</div>` : ''}</td><td>${esc(TECH.recTxt(b, x, j === R.length - 1)) || '—'}</td>${m === 'temps' || m === 'tc' ? '<td class="pr-in"></td>' : ''}${m === 'coups' || m === 'tc' ? '<td class="pr-in"></td>' : ''}</tr>`).join('')}</tbody></table></div>`; }).join('')}
+        <table class="pr-t"><thead><tr><th>✓</th><th>#</th><th>Travail</th><th>${b.cyc ? 'Départ' : 'Récup.'}</th></tr></thead><tbody>
+        ${R.map((x, j) => `<tr><td class="pr-ck">☐</td><td>${j + 1}</td><td class="pr-w"><b>${esc(TECH.repTxt(b, x).split(' — ')[0])}</b>${x.q ? `<div>${esc(x.q)}</div>` : ''}</td><td class="pr-r">${esc(TECH.recTxt(b, x, j === R.length - 1)) || '—'}</td></tr>`).join('')}</tbody></table></div>`; }).join('')}
     ${t.crit ? `<div class="pr-box ok"><b>✅ Je réussis si…</b> ${esc(t.crit)}</div>` : ''}${t.secu ? `<div class="pr-box warn"><b>⚠️ Sécurité</b> ${esc(t.secu)}</div>` : ''}
-    <div class="pr-box"><b>💬 Ce que j'ai ressenti, ce que je change :</b><div class="pr-lines"></div></div>
-    <footer class="pr-f">${esc(CFG.name)} · ${esc(TECH.totals(t, ALLURE()).d)} m · ${esc(CFG.author)} · N'EPS</footer></section>`;
+    ${sec ? '' : `<footer class="pr-f">${esc(CFG.name)} · ${esc(TECH.totals(t, ALLURE()).d)} m · ${esc(CFG.author)} · N'EPS</footer>`}</${sec ? 'div' : 'section'}>`;
 }
-function tkPrint(list, ctx){
+function tkPrint(list, ctx, onePage){
   if (!list.length) return toast('Rien à imprimer');
   let root = document.getElementById('sv-print'); if (!root) { root = document.createElement('div'); root.id = 'sv-print'; document.body.appendChild(root); }
-  root.innerHTML = list.map(t => tkPrintHTML(TECH.normalize(t), ctx)).join('');
+  root.innerHTML = onePage && list.length > 1
+    ? `<section class="pr-page">${list.map(t => tkPrintHTML(TECH.normalize(t), ctx, true)).join('')}<footer class="pr-f">${esc(CFG.name)} · ${esc(ctx)} · ${esc(CFG.author)} · N'EPS</footer></section>`
+    : list.map(t => tkPrintHTML(TECH.normalize(t), ctx)).join('');
+  /* une situation = une seule page A4 : on réduit la fiche si elle dépasse (zone utile 186 × 271 mm) */
+  root.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:186mm;background:#fff';
+  const mm = 3.7795, maxH = 250 * mm;   // marge de sécurité (différences de rendu à l'impression)
+  root.querySelectorAll('.pr-page').forEach(pg => { pg.style.zoom = ''; const h = pg.scrollHeight; if (h > maxH) pg.style.zoom = String(Math.max(0.45, Math.floor(maxH / h * 100) / 100)); });
+  root.style.cssText = '';
   document.body.classList.add('sv-printing');
   const done = () => { document.body.classList.remove('sv-printing'); root.innerHTML = ''; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done); setTimeout(() => window.print(), 60); setTimeout(() => { if (!window.matchMedia('print').matches) done(); }, 4000);
@@ -1469,7 +1475,7 @@ Object.assign(ACT, {
   tkEditL: d => { const t = LP(curLesson()).tk[+d.i]; if (t) openTkEditor(t, { lesson:curLesson(), li:+d.i }); },
   tkProj: d => { TKE_P = LP(curLesson()).tk[+d.i]; if (TKE_P) go('tkProj'); },
   /* éditeur */
-  tkPrintL: d => { const n = curLesson(), L = LP(n).tk, list = d.i === '' || d.i == null ? L : [L[+d.i]].filter(Boolean); tkPrint(list, `${className()} · ${lessonLabel(n)}`); },
+  tkPrintL: d => { const n = curLesson(), L = LP(n).tk, list = d.i === '' || d.i == null ? L : [L[+d.i]].filter(Boolean); tkPrint(list, `${className()} · ${lessonLabel(n)}`, true); },
   tkPrintId: d => { const t = tkFind(d.id); if (t) tkPrint([t], className()); },
   tkPrintSit: () => { const s = sitById(UI.sitId); if (s && s.tk) tkPrint([s.tk], nameOf(s.sid) + ' · ' + className()); },
   tkFam: d => { TKE.d.fam = d.f; rerender(); },
