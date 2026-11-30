@@ -13,6 +13,12 @@ Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.
 
 Dans « Programmer la leçon » ou « 🧭 Temps d'autonomie » : la leçon prévoit un temps où chaque élève travaille **sa** situation de travail (🎯 Mon entraînement). Le QR de la leçon emporte la dernière situation de chaque élève (faite à la maison ou en classe) vers les tablettes ; l'accueil élève affiche « 🧭 Temps d'autonomie » ; les essais chronométrés (rattachés à la leçon) reviennent avec « 📤 Envoyer mes saisies ». L'outil enseignant liste situation, essais, observation en classe et appréciation de la situation (degrés AFL2).
 
+## Déroulé chronologique et fiches imprimables (V1.6)
+
+- **✏️ Programmer la leçon → 📋 Déroulé** : les exercices dans l'ordre (1, 2, 3…), chacun « pour tous » ou « en parallèle » (une activité par groupe de couleur) ; durée ± 5 min, ⬆ ⬇, « ⇉ Séparer les groupes », « ⇇ Tous ensemble », « ⇄ Puis on inverse ». Même déroulé que l'outil 📋 Déroulement (minuteur, vue par groupe, tablettes).
+- **Fiche technique en toutes lettres** : « 25 m Battements de jambes avec une planche », consigne commune du bloc (respiration, coulée…) et **qualificatif facultatif pour chaque répétition** (liste de suggestions : entrée de la main dans l'eau, respirer tous les 3 mouvements, battements souples…). Aperçu dans l'éditeur.
+- **🖨 Imprimer / PDF** (une situation ou tout le travail technique de la leçon, depuis la bibliothèque ou la fiche de l'élève) : fiche A4 prête pour les élèves (nom, date, cases à cocher, colonnes temps / coups de bras selon la saisie, critère de réussite, sécurité, lignes pour l'analyse) ; dans la fenêtre d'impression, choisir « Enregistrer au format PDF ».
+
 ## Déroulement par groupe (V1.5)
 
 - **Ma leçon → 📋 Déroulement (groupes)** : des temps successifs (durée réglable) et, pour chaque temps, l'activité de chaque groupe de couleur : échauffement, travail technique (toutes les situations ou une seule), parcours chronométré (tous ou P1, P2…), temps d'autonomie, observation, retour au calme.

@@ -73,6 +73,31 @@ function varsTxt(b){
   return v.filter(Boolean);
 }
 
+/* ---------- le travail écrit en toutes lettres (fiche élève imprimable) ---------- */
+const MAT_TXT = { planche:'avec une planche', pullbuoy:'avec un pull-buoy', palmes:'avec des palmes', tuba:'avec un tuba frontal', plaquettes:'avec des plaquettes', frite:'avec une frite', anneaux:'avec des anneaux lestés', cerceaux:'avec des cerceaux lestés' };
+const NAGE_TXT = { crawl:'crawl', brasse:'brasse', dos:'dos crawlé', approche:'nage d’approche (tête hors de l’eau)', libre:'nage au choix', rattrape:'crawl rattrapé', cote:'battements sur le côté' };
+const JAMBES_TXT = { crawl:'Battements de jambes', brasse:'Jambes de brasse', dauphin:'Ondulations', retro:'Rétropédalage' };
+const MAINS_TXT = { ouverte:'mains ouvertes', poing:'poings fermés', contraste:'poings fermés puis mains ouvertes' };
+const RESP_TXT = { 2:'respirer tous les 2 mouvements', 3:'respirer tous les 3 mouvements', 4:'respirer tous les 4 mouvements', 23:'respirer tous les 2 puis 3 mouvements', 234:'respirer tous les 2, 3 puis 4 mouvements' };
+function actionTxt(b){
+  let a;
+  if (b.part === 'jambes') a = (JAMBES_TXT[b.jambes] || 'Battements de jambes') + (b.nage === 'dos' ? ' sur le dos' : b.nage === 'cote' ? ' sur le côté' : '');
+  else if (b.part === 'bras') a = 'Bras seuls ' + (b.nage === 'brasse' ? 'de brasse' : b.nage === 'dos' ? 'de dos' : 'de crawl');
+  else { const t = NAGE_TXT[b.nage] || 'crawl'; a = t.charAt(0).toUpperCase() + t.slice(1); if (b.jambes && b.nage !== 'cote') a += ' (' + (JAMBES_TXT[b.jambes] || '').toLowerCase() + ')'; }
+  const mat = (b.mat || []).map(m => MAT_TXT[m]).filter(Boolean);
+  return [a, mat.length ? mat.join(' et ') : '', b.main ? MAINS_TXT[b.main] : ''].filter(Boolean).join(' ');
+}
+/* consignes communes du bloc (respiration, coulée, canards) */
+const blocQ = b => [b.resp ? RESP_TXT[b.resp] : '', b.coulee ? `coulée ventrale de ${b.coulee} m à chaque départ et virage` : '', b.canard ? `${b.canard} plongeon${b.canard > 1 ? 's' : ''} canard par longueur` : ''].filter(Boolean);
+/* une répétition en toutes lettres : « 25 m Battements de jambes avec une planche — Battements souples » */
+function repTxt(b, x){
+  const head = x.sec ? `${allureTxt(x.sec)} de` : `${x.d} m`;
+  return `${head} ${x.sec ? actionTxt(b).charAt(0).toLowerCase() + actionTxt(b).slice(1) : actionTxt(b)}${x.q ? ' — ' + x.q : ''}`;
+}
+const recTxt = (b, x, last) => b.cyc ? `départ toutes les ${allureTxt(b.cyc)}` : last ? '' : x.r ? `récupération ${x.r} s` : 'enchaîner';
+/* qualificatifs proposés pour une longueur */
+const QUALIFS = ['Se concentrer sur l’entrée de la main dans l’eau', 'Respirer tous les 3 mouvements', 'Battements souples', 'Battements rapides et serrés', 'Allonger le mouvement', 'Coude haut', 'Pousser l’eau jusqu’à la cuisse', 'Regard vers le fond', 'Corps gainé, bassin haut', 'Coulée jusqu’aux 5 m', 'Compter ses coups de bras', 'Rythme régulier', 'Lent et ample', 'Accélérer sur la fin', 'Le plus vite possible', 'Souffler tout l’air dans l’eau', 'Glisser bras tendu devant', 'Pieds en crochet (brasse)'];
+
 /* ---------- normalisation, échange compact ---------- */
 const uid = () => 'K' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function newBloc(o = {}){ return Object.assign({ titre:'', nage:'crawl', part:'complet', jambes:'', mat:[], main:'', resp:0, coulee:0, canard:0, reps:fract(4, 25, 20), cyc:0, mesure:'temps', note:'' }, o); }
@@ -81,7 +106,7 @@ function normalize(s){
   s.id = s.id || uid(); s.name = String(s.name || 'Situation technique').slice(0, 80); s.fam = FAM[s.fam] ? s.fam : 'amplitude';
   s.but = s.but || ''; s.cons = s.cons || ''; s.crit = s.crit || ''; s.secu = s.secu || ''; s.pb = Array.isArray(s.pb) ? s.pb : [];
   s.blocs = (Array.isArray(s.blocs) && s.blocs.length ? s.blocs : [newBloc()]).map(b => { b = newBloc(b);
-    b.reps = (b.reps || []).filter(x => x && (x.d > 0 || x.sec > 0)).slice(0, 40).map(x => ({ d:clampI(x.d, 0, 1500), r:clampI(x.r, 0, 600), ...(x.sec ? { sec:clampI(x.sec, 10, 3600) } : {}) }));
+    b.reps = (b.reps || []).filter(x => x && (x.d > 0 || x.sec > 0)).slice(0, 40).map(x => ({ d:clampI(x.d, 0, 1500), r:clampI(x.r, 0, 600), ...(x.sec ? { sec:clampI(x.sec, 10, 3600) } : {}), ...(x.q ? { q:String(x.q).slice(0, 120) } : {}) }));
     if (!b.reps.length) b.reps = fract(4, 25, 20); b.mat = (b.mat || []).filter(m => MAT[m]); return b; });
   return s;
 }
@@ -121,6 +146,12 @@ const TEMPLATES = [
     but:'Nager 25 m avec un nombre de coups de bras fixé.', cons:'Objectif : 25 m en 20 coups de bras maximum (à adapter).\nSi tu y arrives, enlève 1 coup de bras.', crit:'Objectif atteint 3 fois de suite.',
     blocs:[B({ reps:fract(6, 25, 20), mesure:'coups' })] },
   /* propulsion */
+  { id:'T-edu1', fam:'propulsion', name:'Éducatifs crawl : jambes, bras, nage complète', pb:['vit', 'irr'],
+    but:'Construire un crawl efficace, des jambes à la nage complète.', cons:'Lis le qualificatif de chaque longueur avant de partir : c\'est sur lui que tu te concentres.\nPartenaire au bord : il observe et te dit si c\'est réussi.',
+    crit:'L’observateur valide le qualificatif de chaque longueur.', blocs:[
+      B({ titre:'Jambes', part:'jambes', jambes:'crawl', mat:['planche'], mesure:'aucune', reps:[{ d:25, r:15, q:'Battements souples, à partir de la hanche' }, { d:25, r:15, q:'Battements rapides, pieds en extension' }] }),
+      B({ titre:'Bras', part:'bras', mat:['pullbuoy'], resp:3, mesure:'coups', reps:[{ d:25, r:15, q:'Se concentrer sur l’entrée de la main dans l’eau' }, { d:25, r:15, q:'Pousser l’eau jusqu’à la cuisse' }] }),
+      B({ titre:'Nage complète', resp:3, mesure:'tc', reps:[{ d:50, r:20, q:'Allonger le mouvement, compter ses coups de bras' }, { d:50, r:0, q:'Accélérer sur les 15 derniers mètres' }] })] },
   { id:'T-pro1', fam:'propulsion', name:'Jambes crawl avec planche', pb:['vit', 'rem'],
     but:'Des battements efficaces : ils propulsent et stabilisent.', cons:'Battements partant de la hanche, jambes presque tendues, pieds en extension.\nPeu d’écume : les pieds restent juste sous la surface.',
     crit:'25 m de battements en moins de … s.', blocs:[B({ part:'jambes', jambes:'crawl', mat:['planche'], reps:fract(6, 25, 20), mesure:'temps' })] },
@@ -189,6 +220,6 @@ const TEMPLATES = [
 ];
 const template = id => TEMPLATES.find(t => t.id === id) || null;
 
-return { FAM, NAGES, PARTS, MAT, MAINS, RESP, JAMBES, MESURE, fract, pyramide, echelle, duree, distOf, dureeOf, totals, indice, distParCoup, frequence, allureTxt, serieTxt, varsTxt,
+return { actionTxt, blocQ, repTxt, recTxt, QUALIFS, FAM, NAGES, PARTS, MAT, MAINS, RESP, JAMBES, MESURE, fract, pyramide, echelle, duree, distOf, dureeOf, totals, indice, distParCoup, frequence, allureTxt, serieTxt, varsTxt,
   newBloc, normalize, pack, uid, TEMPLATES, template };
 })();
