@@ -15,7 +15,8 @@ Dans « Programmer la leçon » ou « 🧭 Temps d'autonomie » : la leçon pré
 
 ## Déroulé chronologique et fiches imprimables (V1.6)
 
-- **✏️ Programmer la leçon → 📋 Déroulé** : les exercices dans l'ordre (1, 2, 3…), chacun « pour tous » ou « en parallèle » (une activité par groupe de couleur) ; durée ± 5 min, ⬆ ⬇, « ⇉ Séparer les groupes », « ⇇ Tous ensemble », « ⇄ Puis on inverse ». Même déroulé que l'outil 📋 Déroulement (minuteur, vue par groupe, tablettes).
+- **✏️ Programmer la leçon → 📋 Déroulé** : les exercices dans l'ordre (1, 2, 3…), chacun en **classe entière** ou en **demi-groupes A / B** (une activité par demi-groupe) ; durée ± 5 min, ⬆ ⬇, « ⇉ En demi-groupes », « ⇇ Classe entière », « ⇄ Puis on inverse ». Composition des demi-groupes (par couleurs, alphabétique, mixte F/G, au hasard, ou élève par élève) : **organisation de l'enseignant uniquement**. Minuteur du déroulé dans l'outil 📋 Déroulé et minuteur.
+- Sur les tablettes : « 📋 Les exercices de la leçon » (dans l'ordre, sans demi-groupes ni minuteur) : les élèves ouvrent seulement le contenu dont ils ont besoin (fiche technique, parcours + chrono, autonomie).
 - **Fiche technique en toutes lettres** : « 25 m Battements de jambes avec une planche », consigne commune du bloc (respiration, coulée…) et **qualificatif facultatif pour chaque répétition** (liste de suggestions : entrée de la main dans l'eau, respirer tous les 3 mouvements, battements souples…). Aperçu dans l'éditeur.
 - **🖨 Imprimer / PDF** (une situation ou tout le travail technique de la leçon, depuis la bibliothèque ou la fiche de l'élève) : fiche A4 prête pour les élèves (nom, date, cases à cocher, colonnes temps / coups de bras selon la saisie, critère de réussite, sécurité, lignes pour l'analyse) ; dans la fenêtre d'impression, choisir « Enregistrer au format PDF ».
 

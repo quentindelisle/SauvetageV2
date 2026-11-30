@@ -638,7 +638,7 @@ const _viewHomeEleve = viewHomeEleve;
 viewHomeEleve = function(){
   const h = _viewHomeEleve(); if (!S.students.length) return h.replace('<button class="btn ghost small" data-action="unlock">', '<button class="btn orange" data-action="go" data-view="train">🎯 Mon entraînement</button><button class="btn ghost small" data-action="unlock">');
   const au = LP(curLesson()).au;
-  const tkb = tkMine().length ? `<button class="btn primary sv-big sv-au-b" data-action="go" data-view="tkList">🏊 Travail technique<small>${tkMine().map(t => esc(t.name)).join(' · ')}</small></button>` : '';
+  const tkb = tkMine().length && !planOf(curLesson()).t.length ? `<button class="btn primary sv-big sv-au-b" data-action="go" data-view="tkList">🏊 Travail technique<small>${tkMine().map(t => esc(t.name)).join(' · ')}</small></button>` : '';
   const add = `${planHomeHTML()}${tkb}${au.on ? `<button class="btn orange sv-big sv-au-b" data-action="go" data-view="train">🧭 Temps d'autonomie : ma situation de travail${au.txt ? `<small>${esc(au.txt)}</small>` : ''}</button>` : ''}<div class="btn-row sv-home"><button class="btn primary" data-action="go" data-view="anim">🏊 Parcours du jour</button><button class="btn primary" data-action="go" data-view="pdj">📖 Piliers du jour</button><button class="btn orange" data-action="go" data-view="train">🎯 Mon entraînement</button></div>`;
   const i = h.indexOf('<button class="btn ghost small" data-action="unlock">');
   return i < 0 ? h + add : h.slice(0, i) + add + h.slice(i);
@@ -1519,7 +1519,9 @@ Object.assign(ACT, {
    ===================================================================== */
 const ACTS = { echa:{ n:'Échauffement', ico:'🔥', c:'#F07000' }, tech:{ n:'Travail technique', ico:'🏊', c:'#7B4BD8' }, par:{ n:'Parcours chronométré', ico:'🗺️', c:'#0062C4' },
   auto:{ n:'Temps d\'autonomie', ico:'🧭', c:'#3A9A1E' }, test:{ n:'Test S1', ico:'⏱️', c:'#C2185B' }, obs:{ n:'Observation / rôles', ico:'👀', c:'#0E9AA7' }, calme:{ n:'Retour au calme', ico:'🧘', c:'#5B6478' } };
-const planOf = n => { const x = LP(n); if (!x.plan || !Array.isArray(x.plan.t)) x.plan = { t:[] }; return x.plan; };
+const planOf = n => { const x = LP(n); if (!x.plan || !Array.isArray(x.plan.t)) x.plan = { t:[] };
+  x.plan.t.forEach(t => { if (!Array.isArray(t.g) || !t.g.length) t.g = ['', '']; if (t.g.length === 1) t.g.push(t.g[0]); t.g.length = 2; });   // demi-groupes A / B
+  return x.plan; };
 function actInfo(code, n){
   if (!code) return { ico:'—', n:'—', c:'#C9D1E0', sub:'' };
   const [k, id] = String(code).split(':'), A = ACTS[k] || { ico:'❔', n:k, c:'#8A94A6' }, x = LP(n);
@@ -1528,7 +1530,23 @@ function actInfo(code, n){
   if (k === 'par') { const i = id ? x.par.findIndex(q => q.id === id) : -1; sub = i >= 0 ? `P${i + 1} · ${x.par[i].name}` : x.par.length ? x.par.map((q, j) => 'P' + (j + 1)).join(' / ') : (isTest(n) ? 'test' : 'à choisir'); }
   return { ...A, sub };
 }
-const grpN = () => Math.max(1, nbGroups());
+/* demi-groupes A / B : organisation de l'enseignant uniquement (les tablettes ne voient que les exercices) */
+const grpN = () => 2;
+const HALF = [{ n:'Demi-groupe A', s:'A', c:'#0062C4' }, { n:'Demi-groupe B', s:'B', c:'#F07000' }];
+const halfTag = g => `<span class="pl-half" style="--hc:${HALF[g].c}">${HALF[g].s}</span>`;
+function demiOf(sid){
+  const d = S.demi && S.demi[sid]; if (d === 0 || d === 1) return d;
+  if (nbGroups() > 1) return (student(sid)?.grp || 0) % 2;           // par défaut : groupes de couleur pairs / impairs
+  const L = sortedStudents(), i = L.findIndex(s => s.id === sid); return i < Math.ceil(L.length / 2) ? 0 : 1;
+}
+const demiList = g => sortedStudents().filter(s => demiOf(s.id) === g);
+function demiCard(){
+  const A = demiList(0), B = demiList(1);
+  return `<div class="card pl-demi"><div class="btn-row spread"><b>👥 Composition des demi-groupes <small class="muted">(pour vous seulement : les tablettes n'affichent que les exercices)</small></b>
+      <span class="btn-row"><small>Répartir :</small>${nbGroups() > 1 ? '<button class="btn small" data-action="demiAuto" data-m="coul">par couleurs</button>' : ''}<button class="btn small" data-action="demiAuto" data-m="alpha">alphabétique</button><button class="btn small" data-action="demiAuto" data-m="sx">mixte F/G</button><button class="btn small" data-action="demiAuto" data-m="hasard">au hasard</button></span></div>
+    <div class="pl-demi-g">${[A, B].map((L, g) => `<div><b>${halfTag(g)} ${HALF[g].n} · ${L.length}</b><div class="sv-chips">${L.map(s => `<button class="chip" data-action="demiSw" data-sid="${s.id}" title="Passer dans l'autre demi-groupe">${band(s.id).replace('class="band"', 'class="band inl"')}${esc(nameOf(s.id))}</button>`).join('') || '<span class="muted">—</span>'}</div></div>`).join('')}</div>
+    <small class="muted">Touchez un élève pour le changer de demi-groupe.</small></div>`;
+}
 function planGen(kind, n){
   const P = planOf(n), G = grpN(), d = +(UI.plDur || 20), x = LP(n), A = x.tk.length ? 'tech' : 'auto', B = isTest(n) ? 'test' : 'par';
   const all = v => Array.from({ length:G }, () => v);
@@ -1546,7 +1564,7 @@ function planTable(n, opts = {}){
   const P = planOf(n), G = grpN(), my = opts.grp;
   if (!P.t.length) return '';
   let start = 0;
-  return `<div class="scroll-x"><table class="tbl pl-tbl"><thead><tr><th>Temps</th>${Array.from({ length:G }, (_, g) => my != null && my !== g ? '' : `<th><span class="dot" style="background:${groupColor(g).c}"></span> ${esc(groupColor(g).n)}</th>`).join('')}${opts.edit ? '<th></th>' : ''}</tr></thead><tbody>
+  return `<div class="scroll-x"><table class="tbl pl-tbl"><thead><tr><th>Exercice</th>${Array.from({ length:G }, (_, g) => my != null && my !== g ? '' : `<th>${halfTag(g)} ${HALF[g].n} <small>(${demiList(g).length})</small></th>`).join('')}${opts.edit ? '<th></th>' : ''}</tr></thead><tbody>
     ${P.t.map((t, i) => { const a = start; start += t.min; const cur = PL.run && PL.n === n && PL.i === i;
       return `<tr class="${cur ? 'pl-cur' : ''}"><td class="pl-t"><b>${i + 1}</b><small>${t.min} min${opts.times ? ` · ${a}→${start}` : ''}</small>${opts.edit ? `<span class="pl-min"><button class="lnk" data-action="plMin" data-i="${i}" data-d="-5">−</button><button class="lnk" data-action="plMin" data-i="${i}" data-d="5">＋</button></span>` : ''}</td>
         ${t.g.map((c, g) => { if (my != null && my !== g) return ''; const A = actInfo(c, n);
@@ -1569,20 +1587,19 @@ function plTimerHTML(n){
   return `<div class="pl-timer ${st ? 'on' : ''}">${st ? `<b id="pl-left">Temps ${st.i + 1}</b><button class="btn small" data-action="plNext">⏭ Temps suivant</button><button class="btn small ghost" data-action="plStop">⏹ Arrêter</button>`
     : `<button class="btn small green" data-action="plStart" data-i="0">▶ Lancer le minuteur du déroulement</button><small class="muted">un signal à chaque changement de temps</small>`}</div>`;
 }
-PTABS.svPlan = { n:'Déroulement (groupes)', ico:'📋' };
+PTABS.svPlan = { n:'Déroulé et minuteur', ico:'📋' };
 { const T = PSECT.jour.tabs; T.splice(T.indexOf('svAuto') + 1, 0, 'svPlan'); }
 function profPlan(){
   const n = curLesson(), P = planOf(n), G = grpN(), x = LP(n);
-  return `<div class="card"><div class="btn-row spread"><div><b>📋 Déroulement de la leçon ${n}</b><div class="muted small">Des temps successifs ; pour chaque temps, l'activité de chaque groupe de couleur. Envoyé aux tablettes avec le QR de la leçon : chaque tablette de groupe voit son propre déroulement.</div></div>${plTimerHTML(n)}</div>
-      ${G < 2 ? `<p class="sv-ko">Une seule couleur de groupe pour l'instant : créez les groupes (Préparer le cycle → Groupes) pour faire tourner les activités.</p>` : ''}
+  return `<div class="card"><div class="btn-row spread"><div><b>📋 Déroulement de la leçon ${n}</b><div class="muted small">Les exercices dans l'ordre, pour la classe entière ou par demi-groupes (A / B). C'est votre organisation : sur les tablettes, les élèves n'ont que les exercices à ouvrir.</div></div>${plTimerHTML(n)}</div>
       <div class="form-row"><span>Durée d'un temps (modèles)</span><span class="btn-row">${[10, 15, 20, 25, 30].map(v => `<button class="chip ${+(UI.plDur || 20) === v ? 'on' : ''}" data-action="plDur" data-v="${v}">${v} min</button>`).join('')}</span></div>
-      <div class="btn-row"><b>Modèles :</b><button class="btn small" data-action="plGen" data-k="rot">🔁 Rotation : technique ↔ parcours</button><button class="btn small" data-action="plGen" data-k="rot3">🔄 Rotation à 3 : technique · parcours · autonomie</button>
-        <button class="btn small" data-action="plGen" data-k="ens">👥 Tous ensemble : technique puis parcours</button><button class="btn small" data-action="plGen" data-k="ens2">👥 Tous : parcours puis technique</button></div>
+      <div class="btn-row"><b>Modèles :</b><button class="btn small" data-action="plGen" data-k="rot">🔁 Demi-groupes : technique ↔ parcours</button>
+        <button class="btn small" data-action="plGen" data-k="ens">👥 Classe entière : technique puis parcours</button><button class="btn small" data-action="plGen" data-k="ens2">👥 Classe entière : parcours puis technique</button></div>
       ${!x.tk.length ? '<p class="muted small">Aucune situation technique dans la leçon : ajoutez-en dans 🏊 Travail technique (sinon les modèles mettent le temps d\'autonomie).</p>' : ''}</div>
     ${P.t.length ? `<div class="card">${planTable(n, { edit:true, times:true })}
       <div class="btn-row" style="margin-top:8px"><button class="btn small" data-action="plGen" data-k="add">＋ Temps</button><button class="btn small" data-action="plGen" data-k="swap">＋ Temps inversé</button><button class="btn small" data-action="plGen" data-k="echa">＋ Échauffement au début</button><button class="btn small" data-action="plGen" data-k="calme">＋ Retour au calme</button><button class="btn small ghost" data-action="plClear">🗑 Tout effacer</button>
-        <span class="muted small">Total : ${P.t.reduce((a, t) => a + t.min, 0)} min · touchez une case pour changer l'activité du groupe</span></div></div>`
-      : '<div class="card center muted">Pas encore de déroulement : partez d\'un modèle ci-dessus.</div>'}` + flowNext('appel', '✅ Suivant : faire l\'appel');
+        <span class="muted small">Total : ${P.t.reduce((a, t) => a + t.min, 0)} min · touchez une case pour changer l'activité du demi-groupe</span></div></div>`
+      : '<div class="card center muted">Pas encore de déroulement : partez d\'un modèle ci-dessus.</div>'}${P.t.some(t => t.g[0] !== t.g[1]) ? demiCard() : ''}` + flowNext('appel', '✅ Suivant : faire l\'appel');
 }
 /* ✏️ Programmer la leçon : déroulé chronologique des exercices (tous ensemble, ou en parallèle par groupe) */
 function planChronoHTML(n){
@@ -1592,25 +1609,24 @@ function planChronoHTML(n){
     ${P.t.length ? `<ol class="pl-steps">${P.t.map((t, i) => { const same = t.g.every(v => v === t.g[0]), a = t0; t0 += t.min;
       return `<li class="pl-step"><div class="pl-sh"><span class="pl-num">${i + 1}</span><span class="pl-when">${a} → ${t0} min</span>
           <span class="stepper sm"><button class="cbtn" data-action="plMin" data-i="${i}" data-d="-5">−</button><b>${t.min}′</b><button class="cbtn" data-action="plMin" data-i="${i}" data-d="5">+</button></span>
-          <span class="btn-row">${same ? (G > 1 ? `<button class="btn small" data-action="plSplit" data-i="${i}">⇉ Séparer les groupes</button>` : '') : `<button class="btn small" data-action="plJoin" data-i="${i}">⇇ Tous ensemble</button><button class="btn small" data-action="plSwapAfter" data-i="${i}">⇄ Puis on inverse</button>`}
+          <span class="btn-row">${same ? `<button class="btn small" data-action="plSplit" data-i="${i}">⇉ En demi-groupes</button>` : `<button class="btn small" data-action="plJoin" data-i="${i}">⇇ Classe entière</button><button class="btn small" data-action="plSwapAfter" data-i="${i}">⇄ Puis on inverse</button>`}
             ${i ? `<button class="btn small ghost" data-action="plMove" data-i="${i}" data-d="-1">⬆</button>` : ''}${i < P.t.length - 1 ? `<button class="btn small ghost" data-action="plMove" data-i="${i}" data-d="1">⬇</button>` : ''}<button class="btn small ghost" data-action="plRm" data-i="${i}">🗑</button></span></div>
-        ${same ? `<div class="pl-row one"><small>Tous les groupes</small>${cell(t.g[0], i, 0, true)}</div>`
-          : `<div class="pl-row">${t.g.map((c, g) => `<div><small><span class="dot" style="background:${groupColor(g).c}"></span> ${esc(groupColor(g).n)}</small>${cell(c, i, g)}</div>`).join('')}</div>`}</li>`; }).join('')}</ol>`
-      : '<p class="muted">Ajoutez les exercices dans l\'ordre : par exemple 1. échauffement pour tous, 2. groupe rouge en travail technique et groupe bleu en parcours, 3. on inverse.</p>'}
-    <div class="btn-row"><button class="btn small primary" data-action="plAdd" data-m="all">＋ Exercice pour tous</button>${G > 1 ? '<button class="btn small primary" data-action="plAdd" data-m="grp">＋ Exercices en parallèle (un par groupe)</button>' : '<small class="muted">Pour faire travailler les groupes en parallèle, créez au moins 2 groupes (Préparer le cycle → Groupes).</small>'}
-      ${P.t.length ? '<button class="btn small" data-action="tab" data-tab="svPlan">⏱ Minuteur et vue par groupe</button>' : ''}</div></div>`;
+        ${same ? `<div class="pl-row one"><small>👥 Classe entière</small>${cell(t.g[0], i, 0, true)}</div>`
+          : `<div class="pl-row">${t.g.map((c, g) => `<div><small>${halfTag(g)} ${HALF[g].n} (${demiList(g).length})</small>${cell(c, i, g)}</div>`).join('')}</div>`}</li>`; }).join('')}</ol>`
+      : '<p class="muted">Ajoutez les exercices dans l\'ordre : par exemple 1. échauffement en classe entière, 2. demi-groupe A en travail technique et demi-groupe B en parcours, 3. on inverse.</p>'}
+    <div class="btn-row"><button class="btn small primary" data-action="plAdd" data-m="all">＋ Exercice classe entière</button><button class="btn small primary" data-action="plAdd" data-m="grp">＋ Exercices en demi-groupes (A / B)</button>
+      ${P.t.length ? '<button class="btn small" data-action="tab" data-tab="svPlan">⏱ Minuteur du déroulé</button>' : ''}</div>
+    ${P.t.some(t => t.g[0] !== t.g[1]) ? demiCard() : ''}</div>`;
 }
-/* tablette de groupe : « mon déroulement » sur l'accueil */
+/* tablettes élèves : seulement les exercices de la leçon, dans l'ordre (pas de demi-groupes ni de minuteur) */
 function planHomeHTML(){
   const n = curLesson(), P = planOf(n); if (!P.t.length) return '';
-  const g = ROOT.grp != null && ROOT.grp < grpN() ? ROOT.grp : null, st = plState(n);
-  if (g == null) return `<div class="card pl-home"><b>📋 Déroulement de la leçon</b><div class="muted">De quel groupe est cette tablette ?</div>${groupChips(null)}</div>`;
-  const cur = st && !st.done ? P.t[st.i].g[g] : null;
-  return `<div class="card pl-home" style="border-color:${groupColor(g).c}"><div class="btn-row spread"><b>📋 Déroulement · <span class="dot" style="background:${groupColor(g).c}"></span> groupe ${esc(groupColor(g).n)}</b>${plTimerHTML(n)}</div>
-    ${cur ? `<button class="btn sv-big pl-now" data-action="plGo" data-c="${esc(cur)}" style="--ac:${actInfo(cur, n).c}">Maintenant : ${actInfo(cur, n).ico} ${esc(actInfo(cur, n).n)}<small>${esc(actInfo(cur, n).sub)}</small></button>` : ''}
-    ${planTable(n, { grp:g, go:true, times:true })}<div class="muted small">Touchez une activité pour l'ouvrir. <button class="lnk" data-action="grp" data-g="">Changer de groupe</button></div></div>`;
+  const seen = new Set(), L = [];
+  P.t.forEach(t => t.g.forEach(c => { if (!c || seen.has(c) || ['echa', 'calme', 'obs'].includes(c.split(':')[0])) return; seen.add(c); L.push(c); }));
+  if (!L.length) return '';
+  return `<div class="card pl-home"><b>📋 Les exercices de la leçon</b><div class="pl-ex">${L.map(c => { const A = actInfo(c, n);
+    return `<button class="pl-cell" data-action="plGo" data-c="${esc(c)}" style="--ac:${A.c}"><span>${A.ico}</span><b>${esc(A.n)}</b>${A.sub ? `<small>${esc(A.sub)}</small>` : ''}</button>`; }).join('')}</div></div>`;
 }
-
 /* ---------- chronométrer un élève sur un parcours (depuis la visualisation) ---------- */
 function pickSwimmer(n, p){
   const g = ROOT.grp != null && ROOT.grp < grpN() ? ROOT.grp : null, all = UI.pkAll || g == null;
@@ -1630,6 +1646,13 @@ Object.assign(ACT, {
   svChronoPar: d => { const n = curLesson(), p = parsOf(n).find(q => q.id === d.pid) || (CH && CH.s.parcours.id === d.pid ? CH.s.parcours : null); if (!p) return;
     if (CH && CH.saved) { CH = null; persistCH(); } if (UI.view !== 'anim') { UI.svAnimList = null; go('anim'); } pickSwimmer(n, p); },
   plDur: d => { UI.plDur = +d.v; rerender(); },
+  demiSw: d => { S.demi = S.demi || {}; S.demi[d.sid] = 1 - demiOf(d.sid); save(); rerender(); },
+  demiAuto: d => { const L = sortedStudents(); S.demi = {};
+    if (d.m === 'coul') L.forEach(s => S.demi[s.id] = (s.grp || 0) % 2);
+    else if (d.m === 'alpha') L.forEach((s, i) => S.demi[s.id] = i < Math.ceil(L.length / 2) ? 0 : 1);
+    else if (d.m === 'sx') { let k = 0; ['F', 'G', undefined].forEach(x => L.filter(s => s.sx === x).forEach(s => S.demi[s.id] = (k++) % 2)); }
+    else shuffle(L).forEach((s, i) => S.demi[s.id] = i % 2);
+    save(); rerender(); },
   plAdd: d => { const n = curLesson(), P = planOf(n), G = grpN(), x = LP(n), first = x.tk.length ? 'tech' : P.t.length ? 'auto' : 'echa', second = isTest(n) ? 'test' : 'par';
     P.t.push({ min:+(UI.plDur || (P.t.length ? 20 : 10)), g:d.m === 'grp' ? Array.from({ length:G }, (_, g) => g % 2 ? second : first) : Array.from({ length:G }, () => first) }); save(); rerender(); },
   plMove: d => { const T = planOf(curLesson()).t, i = +d.i, j = i + (+d.d); if (j < 0 || j >= T.length) return; [T[i], T[j]] = [T[j], T[i]]; save(); rerender(); },
@@ -1645,9 +1668,9 @@ Object.assign(ACT, {
   plCell: d => { const n = curLesson(), x = LP(n), i = +d.i, g = +d.g, P = planOf(n);
     const opts = [['echa', ''], ['tech', 'toutes les situations'], ...x.tk.map(t => ['tech:' + t.id, t.name]), [isTest(n) ? 'test' : 'par', isTest(n) ? '' : 'parcours au choix / attribués'], ...(isTest(n) ? [] : x.par.map((p, j) => ['par:' + p.id, 'P' + (j + 1) + ' · ' + p.name])), ['auto', ''], ['obs', ''], ['calme', ''], ['', 'aucune']];
     const all = d.all === '1';
-    const m = modal(`<h2>${all ? `Exercice ${i + 1} · tous les groupes` : `Exercice ${i + 1} · <span class="dot" style="background:${groupColor(g).c}"></span> groupe ${esc(groupColor(g).n)}`}</h2><div class="pl-opts">${opts.map(([c, sub]) => { const A = c ? actInfo(c, n) : { ico:'∅', n:'Rien', c:'#C9D1E0' };
+    const m = modal(`<h2>${all ? `Exercice ${i + 1} · classe entière` : `Exercice ${i + 1} · ${halfTag(g)} ${HALF[g].n}`}</h2><div class="pl-opts">${opts.map(([c, sub]) => { const A = c ? actInfo(c, n) : { ico:'∅', n:'Rien', c:'#C9D1E0' };
       return `<button class="pl-cell ${(all ? P.t[i].g.every(v => v === c) : P.t[i].g[g] === c) ? 'on' : ''}" style="--ac:${A.c}" data-c="${esc(c)}"><span>${A.ico}</span><b>${esc(A.n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`; }).join('')}</div>
-      <div class="btn-row spread" style="margin-top:12px">${all ? '<span></span>' : '<label class="chip"><input type="checkbox" id="pl-swap" checked> inverser automatiquement à l\'exercice suivant (2 groupes)</label>'}<button class="btn ghost" data-x>Fermer</button></div>`, { wide:true });
+      <div class="btn-row spread" style="margin-top:12px">${all ? '<span></span>' : '<label class="chip"><input type="checkbox" id="pl-swap" checked> inverser automatiquement à l\'exercice suivant</label>'}<button class="btn ghost" data-x>Fermer</button></div>`, { wide:true });
     m.querySelector('[data-x]').onclick = closeModal;
     m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { if (all) { P.t[i].g = P.t[i].g.map(() => b.dataset.c); save(); closeModal(); return rerender(); }
       const old = P.t[i].g[g]; P.t[i].g[g] = b.dataset.c;

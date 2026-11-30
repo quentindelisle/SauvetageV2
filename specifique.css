@@ -336,3 +336,10 @@ button.pl-cell{cursor:pointer}
   .pr-lines{height:22mm;background:repeating-linear-gradient(#fff 0 6.5mm,#bbb 6.5mm 7mm)}
   .pr-f{margin-top:8px;font-size:9pt;color:#666;text-align:right}
 }
+
+/* ===== V1.6.1 : classe entière / demi-groupes (enseignant), exercices seuls sur les tablettes ===== */
+.pl-half{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:var(--hc);color:#fff;font-weight:900;font-size:14px;vertical-align:middle}
+.pl-demi{border-style:dashed}
+.pl-demi-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
+.pl-ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:8px}
+@media (max-width:700px){ .pl-demi-g{grid-template-columns:1fr} }
