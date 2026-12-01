@@ -137,8 +137,8 @@ function draw(ctx, p, W, H, opts={}){
       icon(ctx, o.type, x, yy, s, o2);
     });
     // libellés en toutes lettres (pas sur les vignettes)
-    if(!compact && opts.names!==false && bandH>=18){
-      const fs=Math.max(10, Math.min(12, bandH*0.30)), placed=[];
+    if(!compact && opts.names!==false && bandH>=14){
+      const fs=Math.max(11, Math.min(14, bandH*0.36)), placed=[];
       ctx.font=`800 ${fs}px system-ui, -apple-system, Segoe UI, Roboto, Arial`; ctx.textBaseline='middle';
       (p.obstacles[i]||[]).slice().sort((a,b)=>a.dist-b.dist).forEach((o,k)=>{
         let mid=o.dist;

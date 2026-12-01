@@ -283,8 +283,9 @@ function finishCard(c){
   return `<div class="card sv-finish"><div class="sv-fin-t">${CH.nv === 'ab' ? '🏳️ Abandon · ' : 'Arrivée · '}${Chrono.fmt(total)}${pen.n ? ` <small>+ ${pen.n} × 5 s = <b>${Chrono.fmt(total + pen.sec * 1000)}</b></small>` : ''}</div>
     ${sp ? `<div class="sv-fin-s">${sp}</div>` : ''}
     ${(() => { const a = achievedList(c), L = c.obstacles.map((x, i) => a[i] != null ? `<span class="pill ${a[i] < plannedOf(x.o) ? 'sv-short' : ''}">${distTxt(x.o, a[i])}</span>` : '').join(''); return L ? `<div class="sv-pc-v" style="margin-bottom:10px">${L}</div>` : ''; })()}
+    ${I ? splitsHTML(I.p, I.x, I.issues, 5) : CH.test ? splitsHTML(CH.s.parcours, chX(c), [], 3) : ''}
     ${CH.saved ? '' : penGridHTML(c)}
-    ${I ? (CH.sit ? '' : baremeHTML(I.E, CH.sid)) + splitsHTML(I.p, I.x, I.issues, 5) : CH.test ? splitsHTML(CH.s.parcours, chX(c), [], 3) : ''}
+    ${I && !CH.sit ? baremeHTML(I.E, CH.sid) : ''}
     ${CH.saved ? `<p><b>✓ ${CH.sit ? 'Essai' : 'Passage'} enregistré.</b></p><div class="btn-row">
         ${CH.sit ? `<button class="btn primary" data-action="svSitMore">▶ Nouvel essai</button><button class="btn" data-action="svSitBack">← Ma situation</button>`
         : `${CH.oid && !isOff(attOf(n, CH.oid)) && attOf(n, CH.oid) !== 3 ? `<button class="btn orange" data-action="svSwap">↔ On inverse : ${esc(nameOf(CH.oid))} nage, ${esc(nameOf(CH.sid))} observe</button>` : ''}
@@ -299,7 +300,8 @@ function timelineHTML(c){
     const cls = k < t.length ? 'done' : k === t.length ? 'now' : '';
     let dur = '';
     if (st.kind === 'obsEnd' && k < t.length) { const x = c.obstacles.find(x => x.li === st.li && x.o.id === st.obsId); if (x && x.dur != null) dur = 'durée ' + Chrono.fmt(x.dur); if (x && isDistObs(x.o)) { const d = CH.dd && CH.dd[k] != null ? CH.dd[k] : plannedOf(x.o); dur += (dur ? ' · ' : '') + (d === plannedOf(x.o) ? d + ' m ✓' : d + ' / ' + plannedOf(x.o) + ' m'); } }
-    if ((st.kind === 'turn' || st.kind === 'finish') && k < t.length) { const l = c.lengths[st.li]; if (l.dur != null) dur = `${Store.lenLabel(st.li)} : ${Chrono.fmt(l.dur)}`; }
+    if ((st.kind === 'turn' || st.kind === 'finish') && k < t.length) { const l = c.lengths[st.li]; if (l.dur != null) { dur = `${Store.lenLabel(st.li)} : ${Chrono.fmt(l.dur)} · <b class="sv-lv">${fmtN(25000 / l.dur, 2)} m/s</b>`;
+      const pv = st.li % 2 === 1 ? c.lengths[st.li - 1] : null; if (pv && pv.dur != null) dur += ` · 50 m : <b class="sv-lv">${fmtN(50000 / (pv.dur + l.dur), 2)} m/s</b>`; } }
     const isLen = ['start', 'turn', 'finish'].includes(st.kind);
     return `<li class="${cls} ${isLen ? 'len' : ''}" ${cls === 'now' ? 'id="sv-now"' : ''}><i></i><div>${esc(st.label)} <span class="d">· ${esc(st.sub)}</span>${dur ? `<div class="d">${dur}</div>` : ''}</div><span class="t">${k < t.length ? Chrono.fmt(t[k]) : ''}</span></li>`;
   }).join('');
@@ -764,7 +766,7 @@ function passMini(n, sid, k){
   const E = I.E, top = I.issues[0];
   return `<div class="sv-mini">${E.niv ? `<span class="pill strong">${CCF.NIV[E.niv].short}${E.sure ? '' : '?'}</span>` : ''}<span class="pill">⏱️ retenu ${CCF.fmtT(E.tR)}${E.est && E.t150 ? ' · ≈ ' + CCF.fmtT(E.t150) + ' / 150 m' : ''}</span>
     ${E.tDeg ? degChip(E.tDeg) : ''}${E.sub8 != null ? `<span class="pill">${CCF.fmtP(E.sub8)} / 8</span>` : ''}${top ? `<span class="muted small">🔍 ${esc(issueTxt(top, I.p).t)}</span>` : ''}
-    <button class="btn small" data-action="svAna" data-sid="${sid}" data-n="${n}" data-k="${k}">🔍 Analyse</button></div>`;
+    <button class="btn small" data-action="svAna" data-sid="${sid}" data-n="${n}" data-k="${k}">🔍 Analyse</button></div>${speedStrip(I.p, I.x)}`;
 }
 /* ---------- temps de passage : vitesse de chaque 25 m et de chaque 50 m, pertes de temps localisées ---------- */
 const OBSD = { cerceau:2, objet:2, tapis:3 };
@@ -789,11 +791,17 @@ function lossList(p, x, issues){
   const g = (issues || []).find(i => i.c === 'reg'); if (g && g.s >= 0.8) out.push({ s:g.s, where:'2e moitié du parcours', what:'tu ralentis : effort mal réparti' });
   return out.sort((a, b) => b.s - a.s);
 }
+function speedStrip(p, x){
+  if (!p || !x || !x.l) return '';
+  const D = splitData(p, x); if (!D.rows.some(r => r.v)) return '';
+  return `<div class="sv-vstrip"><span class="sv-vlab">🚀 Vitesse / 25 m</span>${D.rows.map(r => `<span class="sv-vc"><small>${esc(Store.lenLabel(r.li))}</small><b>${r.v ? fmtN(r.v, 2) : '—'}</b></span>`).join('')}<span class="sv-vu">m/s</span></div>
+    <div class="sv-vstrip"><span class="sv-vlab">🚀 Vitesse / 50 m</span>${D.pairs.map(q => `<span class="sv-vc sv-v50"><small>${q.i * 25} → ${q.i * 25 + q.d} m</small><b>${q.v ? fmtN(q.v, 2) : '—'}</b></span>`).join('')}<span class="sv-vu">m/s</span></div>`;
+}
 function splitsHTML(p, x, issues, max = 6){
   if (!p || !x || !x.l) return '';
   const D = splitData(p, x), Lo = lossList(p, x, issues), top = Math.max(1, ...Lo.map(l => l.s));
   const vs = vals(D.rows.map(r => r.v)), vb = vs.length ? Math.max(...vs) : null;
-  return `<div class="sv-splits"><div class="sv-eyebrow">📊 Temps de passage</div>
+  return `<div class="sv-splits"><div class="sv-eyebrow">📊 Vitesses et temps de passage</div>${speedStrip(p, x)}
     <div class="scroll-x"><table class="tbl sv-split"><thead><tr><th>25 m</th><th>Temps</th><th>Vitesse</th><th>Nage seule</th><th>50 m</th></tr></thead><tbody>
     ${D.rows.map((r, i) => { const pr = i % 2 === 0 ? D.pairs[i / 2] : null;
       return `<tr><td class="nm">${esc(Store.lenLabel(r.li))}${r.nObs ? ` <small class="muted">· ${r.nObs} obst.</small>` : ''}</td><td>${tS(r.t)}</td><td class="${r.v && vb && r.v === vb ? 'sv-best' : ''}"><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td><td>${r.sw ? fmtN(r.sw, 2) + ' m/s' : '—'}</td>

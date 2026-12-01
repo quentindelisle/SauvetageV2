@@ -347,7 +347,7 @@ function labelPill(ctx, cx, cy, text, W, pad, fs){
 }
 const labMid = o => o.type==='apnee' ? o.dist+(o.depl||0)/2 : o.type==='mannequin' ? o.dist+Math.min(o.remorque||0, POOL_LEN-o.dist)/2 : o.dist;
 function drawObsLabelsTop(top){
- const {W,H,pad}=top, short=PW(W,pad)<560, fs=short?11:12;
+ const {W,H,pad}=top, short=PW(W,pad)<560, fs=short?13:15;
  currentPairLengths(sim.len).forEach(li=>{
   const r=bandRectY(top, li), placed=[];
   (D.obstacles[li]||[]).slice().sort((a,b)=>a.dist-b.dist).forEach(o=>{
@@ -360,7 +360,7 @@ function drawObsLabelsTop(top){
  });
 }
 function drawObsLabelsSide(side){
- const {W,pad,surfaceY,bottomY}=side, short=PW(W,pad)<560, fs=short?11:12, li=sim.len, placed=[];
+ const {W,pad,surfaceY,bottomY}=side, short=PW(W,pad)<560, fs=short?13:15, li=sim.len, placed=[];
  (D.obstacles[li]||[]).slice().sort((a,b)=>a.dist-b.dist).forEach(o=>{
   if((o.type==='objet'||o.type==='mannequin') && o._taken) return;
   const cx=m2x(getXPool(li, labMid(o)),W,pad,POOL_LEN), t=Store.obsLabel(o, short);

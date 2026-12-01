@@ -355,3 +355,13 @@ button.pl-cell{cursor:pointer}
 .sv-split td.sv-50{background:#F3F6FB;text-align:center;line-height:1.25}
 .sv-split td.sv-50 small,.sv-split td.sv-50 b{display:block}
 .sv-split td.sv-50 b{font-size:16px}
+
+/* v1.7.1 : bandeau des vitesses */
+.sv-vstrip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.sv-vlab{font-weight:800;font-size:13px;color:var(--primary,#0057B8);margin-right:2px}
+.sv-vc{display:inline-flex;flex-direction:column;align-items:center;min-width:54px;padding:3px 8px;border-radius:10px;background:#EAF6FF;border:1px solid #cfe3f7;line-height:1.15}
+.sv-vc small{font-size:11px;color:#5B6478}.sv-vc b{font-size:15px;color:#002E6E}
+.sv-v50{background:#FFF3E0;border-color:#ffd9a8}
+.sv-vu{font-size:12px;color:#5B6478}
+.sv-finish .sv-splits{margin-top:6px}
+.sv-lv{color:#0057B8}
