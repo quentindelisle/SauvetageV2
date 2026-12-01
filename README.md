@@ -13,6 +13,11 @@ Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.
 
 Dans « Programmer la leçon » ou « 🧭 Temps d'autonomie » : la leçon prévoit un temps où chaque élève travaille **sa** situation de travail (🎯 Mon entraînement). Le QR de la leçon emporte la dernière situation de chaque élève (faite à la maison ou en classe) vers les tablettes ; l'accueil élève affiche « 🧭 Temps d'autonomie » ; les essais chronométrés (rattachés à la leçon) reviennent avec « 📤 Envoyer mes saisies ». L'outil enseignant liste situation, essais, observation en classe et appréciation de la situation (degrés AFL2).
 
+## Libellés d'obstacles et temps de passage (V1.7)
+
+- Plan du parcours (éditeur, chrono, visualisation) et animation (vue de dessus et de côté) : chaque obstacle est écrit en toutes lettres (« Cerceau lesté : passer dedans », « Apnée 8 m », « Mannequin : remorquer 10 m », « Objet lesté : ramasser », « Tapis : passer dessus » ; version courte sur petit écran).
+- Fin de passage (chrono) et analyse 🔍 : tableau des temps de passage avec la **vitesse de chaque 25 m** et de **chaque 50 m** (m/s, obstacles compris) + vitesse de nage seule ; **« Où le nageur perd du temps »** : pertes classées (longueur nagée plus lentement que la meilleure, obstacle, apnée / remorquage, pénalités, ralentissement en fin de parcours) avec l'endroit précis.
+
 ## Déroulé chronologique et fiches imprimables (V1.6)
 
 - **✏️ Programmer la leçon → 📋 Déroulé** : les exercices dans l'ordre (1, 2, 3…), chacun en **classe entière** ou en **demi-groupes A / B** (une activité par demi-groupe) ; durée ± 5 min, ⬆ ⬇, « ⇉ En demi-groupes », « ⇇ Classe entière », « ⇄ Puis on inverse ». Composition des demi-groupes (par couleurs, alphabétique, mixte F/G, au hasard, ou élève par élève) : **organisation de l'enseignant uniquement**. Minuteur du déroulé dans l'outil 📋 Déroulé et minuteur.

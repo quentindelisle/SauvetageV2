@@ -284,7 +284,7 @@ function finishCard(c){
     ${sp ? `<div class="sv-fin-s">${sp}</div>` : ''}
     ${(() => { const a = achievedList(c), L = c.obstacles.map((x, i) => a[i] != null ? `<span class="pill ${a[i] < plannedOf(x.o) ? 'sv-short' : ''}">${distTxt(x.o, a[i])}</span>` : '').join(''); return L ? `<div class="sv-pc-v" style="margin-bottom:10px">${L}</div>` : ''; })()}
     ${CH.saved ? '' : penGridHTML(c)}
-    ${I ? (CH.sit ? '' : baremeHTML(I.E, CH.sid)) + `<div class="sv-eyebrow" style="margin-top:12px">🔍 Où le temps se perd</div>` + issuesHTML(I.issues, I.p, 3) : ''}
+    ${I ? (CH.sit ? '' : baremeHTML(I.E, CH.sid)) + splitsHTML(I.p, I.x, I.issues, 5) : CH.test ? splitsHTML(CH.s.parcours, chX(c), [], 3) : ''}
     ${CH.saved ? `<p><b>✓ ${CH.sit ? 'Essai' : 'Passage'} enregistré.</b></p><div class="btn-row">
         ${CH.sit ? `<button class="btn primary" data-action="svSitMore">▶ Nouvel essai</button><button class="btn" data-action="svSitBack">← Ma situation</button>`
         : `${CH.oid && !isOff(attOf(n, CH.oid)) && attOf(n, CH.oid) !== 3 ? `<button class="btn orange" data-action="svSwap">↔ On inverse : ${esc(nameOf(CH.oid))} nage, ${esc(nameOf(CH.sid))} observe</button>` : ''}
@@ -766,6 +766,43 @@ function passMini(n, sid, k){
     ${E.tDeg ? degChip(E.tDeg) : ''}${E.sub8 != null ? `<span class="pill">${CCF.fmtP(E.sub8)} / 8</span>` : ''}${top ? `<span class="muted small">🔍 ${esc(issueTxt(top, I.p).t)}</span>` : ''}
     <button class="btn small" data-action="svAna" data-sid="${sid}" data-n="${n}" data-k="${k}">🔍 Analyse</button></div>`;
 }
+/* ---------- temps de passage : vitesse de chaque 25 m et de chaque 50 m, pertes de temps localisées ---------- */
+const OBSD = { cerceau:2, objet:2, tapis:3 };
+const tS = v => v == null ? '—' : v < 60 ? fmtN(v, 1) + ' s' : CCF.fmtT(v);
+function splitData(p, x){
+  const L = CCF.flat(p), lens = (x.l || []).map(v => v == null ? null : v / 10), obs = (x.o || []).map(v => v == null ? null : v / 10);
+  const rows = lens.map((t, li) => { let od = 0, ot = 0, mq = false;
+    L.forEach((q, i) => { if (q.li !== li || obs[i] == null) return; ot += obs[i]; if (q.o.type === 'mannequin') mq = true;
+      od += q.o.type === 'apnee' || q.o.type === 'mannequin' ? (x.dd && x.dd[i] != null ? x.dd[i] : CCF.plannedOf(q.o)) : (OBSD[q.o.type] || 0); });
+    const sw = t != null && t - ot > 0 && 25 - od > 0 ? (25 - od) / (t - ot) : null;
+    return { li, t, v:t ? 25 / t : null, sw, sd:25 - od, st:t != null ? t - ot : null, mq, nObs:L.filter(q => q.li === li).length }; });
+  const pairs = []; for (let i = 0; i < rows.length; i += 2) { const a = rows[i], b = rows[i + 1]; const T = a.t != null && (!b || b.t != null) ? a.t + (b ? b.t : 0) : null; pairs.push({ i, d:b ? 50 : 25, t:T, v:T ? (b ? 50 : 25) / T : null }); }
+  return { rows, pairs, L, obs };
+}
+function lossList(p, x, issues){
+  const D = splitData(p, x), out = [];
+  const ref = vals(D.rows.filter(r => !r.mq).map(r => r.sw)); const vref = ref.length ? Math.max(...ref) : null;
+  if (vref) D.rows.forEach(r => { if (r.mq || !r.sw || !r.sd) return; const lost = r.sd / r.sw - r.sd / vref;
+    if (lost >= 0.8) out.push({ s:lost, where:`${Store.lenLabel(r.li)} (${r.li * 25} → ${(r.li + 1) * 25} m)`, what:`nage plus lente que ta meilleure longueur (${fmtN(r.sw, 2)} m/s au lieu de ${fmtN(vref, 2)})` }); });
+  (issues || []).forEach(i => { if (['vit', 'irr', 'reg', 'ent', 'pil'].includes(i.c) || i.s < 0.8 && !['man', 'sai', 'pri', 'vr'].includes(i.c)) return;
+    const T = issueTxt(i, p); out.push({ s:i.s, where:T.where || (i.li != null ? Store.lenLabel(i.li) : ''), what:T.t + (T.det ? ' · ' + T.det : '') }); });
+  const g = (issues || []).find(i => i.c === 'reg'); if (g && g.s >= 0.8) out.push({ s:g.s, where:'2e moitié du parcours', what:'tu ralentis : effort mal réparti' });
+  return out.sort((a, b) => b.s - a.s);
+}
+function splitsHTML(p, x, issues, max = 6){
+  if (!p || !x || !x.l) return '';
+  const D = splitData(p, x), Lo = lossList(p, x, issues), top = Math.max(1, ...Lo.map(l => l.s));
+  const vs = vals(D.rows.map(r => r.v)), vb = vs.length ? Math.max(...vs) : null;
+  return `<div class="sv-splits"><div class="sv-eyebrow">📊 Temps de passage</div>
+    <div class="scroll-x"><table class="tbl sv-split"><thead><tr><th>25 m</th><th>Temps</th><th>Vitesse</th><th>Nage seule</th><th>50 m</th></tr></thead><tbody>
+    ${D.rows.map((r, i) => { const pr = i % 2 === 0 ? D.pairs[i / 2] : null;
+      return `<tr><td class="nm">${esc(Store.lenLabel(r.li))}${r.nObs ? ` <small class="muted">· ${r.nObs} obst.</small>` : ''}</td><td>${tS(r.t)}</td><td class="${r.v && vb && r.v === vb ? 'sv-best' : ''}"><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td><td>${r.sw ? fmtN(r.sw, 2) + ' m/s' : '—'}</td>
+        ${pr ? `<td rowspan="${pr.d === 50 ? 2 : 1}" class="sv-50"><small>${pr.i * 25} → ${pr.i * 25 + pr.d} m</small><b>${pr.v ? fmtN(pr.v, 2) : '—'} m/s</b><small>${tS(pr.t)}</small></td>` : ''}</tr>`; }).join('')}</tbody></table></div>
+    <small class="muted">Vitesse = distance ÷ temps de la longueur, obstacles compris · nage seule = hors obstacles.</small></div>
+    <div class="sv-eyebrow" style="margin-top:12px">🔍 Où le nageur perd du temps</div>
+    ${Lo.length ? `<ol class="sv-iss">${Lo.slice(0, max).map(l => `<li><div><b>${esc(l.where)}</b> : ${esc(l.what)}</div><span class="sv-lost"><i style="width:${Math.max(4, Math.round(l.s / top * 100))}%"></i><em>≈ ${fmtN(l.s, 1)} s</em></span></li>`).join('')}</ol>`
+      : '<p class="sv-ok">✓ Pas de perte de temps nette repérée : parcours régulier.</p>'}`;
+}
 function segHTML(I){
   const L = CCF.flat(I.p), x = I.x;
   return `<div class="scroll-x"><table class="tbl sv-seg"><thead><tr><th>Partie</th><th>Temps</th><th>Remarque</th></tr></thead><tbody>${Array.from({ length:I.p.n }, (_, li) => {
@@ -776,7 +813,7 @@ function segHTML(I){
 }
 function showAnalysis(I, sid){
   const m = modal(`<h2>🔍 ${esc(nameOf(sid))} <small class="muted">· ${esc(lessonLabel(I.n))} · passage ${I.k + 1}</small></h2><div class="muted">🗺️ ${esc(I.p.name)} · ${I.p.n * 25} m</div>
-    ${baremeHTML(I.E, sid)}<h3>Où le temps se perd</h3>${issuesHTML(I.issues, I.p, 10)}<details><summary><b>Temps détaillés</b></summary>${segHTML(I)}</details>
+    ${baremeHTML(I.E, sid)}${splitsHTML(I.p, I.x, I.issues, 8)}<details><summary><b>Ateliers conseillés et temps de chaque obstacle</b></summary>${issuesHTML(I.issues, I.p, 10)}${segHTML(I)}</details>
     <div class="btn-row spread" style="margin-top:12px">${!isProf() ? '<button class="btn orange" data-n>🎯 Travailler ces manques</button>' : '<span></span>'}<button class="btn primary" data-x>Fermer</button></div>`, { wide:true });
   m.querySelector('[data-x]').onclick = closeModal;
   const b = m.querySelector('[data-n]'); if (b) b.onclick = () => { closeModal(); ROOT.me = { cid:S.id, sid, sx:sexOf(sid) || undefined }; save(); newSit(I.issues.slice(0, 3).map(pbCode)); };

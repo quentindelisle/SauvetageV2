@@ -347,3 +347,11 @@ button.pl-cell{cursor:pointer}
 .pl-demi-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
 .pl-ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:8px}
 @media (max-width:700px){ .pl-demi-g{grid-template-columns:1fr} }
+
+/* ===== V1.7 : libellés d'obstacles, temps de passage ===== */
+.sv-splits{margin-top:10px}
+.sv-split td,.sv-split th{padding:4px 8px}
+.sv-split .sv-best{background:var(--green-l)}
+.sv-split td.sv-50{background:#F3F6FB;text-align:center;line-height:1.25}
+.sv-split td.sv-50 small,.sv-split td.sv-50 b{display:block}
+.sv-split td.sv-50 b{font-size:16px}

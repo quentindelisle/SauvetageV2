@@ -123,6 +123,16 @@ const clamp = (v,a,b)=>Math.max(a, Math.min(b, v));
 const uid = (p='P')=> p + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const clone = (o)=>JSON.parse(JSON.stringify(o));
 
+/** Libellé en toutes lettres d'un obstacle (plan, animation, chrono) */
+function obsLabel(o, short){
+  if(!o) return '';
+  if(o.type==='cerceau') return short ? 'Cerceau' : 'Cerceau lesté : passer dedans';
+  if(o.type==='apnee') return `Apnée ${o.depl||0} m`;
+  if(o.type==='mannequin'){ const r=Math.max(0, Math.min(o.remorque||0, POOL-(o.dist||0))); return short ? `Mannequin ${r} m` : `Mannequin : remorquer ${r} m`; }
+  if(o.type==='objet') return short ? 'Objet lesté' : 'Objet lesté : ramasser';
+  if(o.type==='tapis') return short ? 'Tapis' : 'Tapis : passer dessus';
+  return TYPES[o.type] ? TYPES[o.type].label : o.type;
+}
 function lenLabel(i){ // i : index 0-based
   const pair = Math.floor(i/2)+1;
   return (i%2===0 ? 'Aller ' : 'Retour ') + pair;
@@ -293,7 +303,7 @@ function setSetting(k,v){ const s=settings(); s[k]=v; write(K.settings, s); }
 
 return {
   POOL, MAX_LEN, MAX_OBS_PER_LEN, TYPES, TYPE_ORDER, ENTREES, ENTREE_ORDER, validEntree, MQ, validNiv,
-  uid, clone, clamp, lenLabel, lenShort,
+  uid, clone, clamp, lenLabel, lenShort, obsLabel,
   normalize, toExchange, emptyParcours, countObstacles, summary, warnings,
   library, findParcours, saveToLibrary, deleteFromLibrary, nameExists,
   current, setCurrent,

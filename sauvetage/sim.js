@@ -263,7 +263,6 @@ function drawObstaclesTop(top){
     ctxT.lineTo(xShaftEnd, y-headW/2);
     ctxT.lineTo(xShaftEnd, y+headW/2);
     ctxT.closePath(); ctxT.fill();
-    ctxT.font='14px Arial'; ctxT.fillText('apnée', x-18, y+22);
    }else if(obs.type==='mannequin'){
     ctxT.fillStyle='#ffeb3b';
     const bw=7,bh=10;
@@ -337,6 +336,40 @@ function drawHoopsTop(top){
  });
 }
 
+/* ---------- libellés des obstacles en toutes lettres (vue de dessus et vue de côté) ---------- */
+function labelPill(ctx, cx, cy, text, W, pad, fs){
+ ctx.save(); ctx.font=`800 ${fs}px system-ui, -apple-system, Segoe UI, Roboto, Arial`; ctx.textBaseline='middle';
+ const tw=ctx.measureText(text).width+12, th=fs+6, x=Math.max(pad+2, Math.min(W-pad-tw-2, cx-tw/2));
+ ctx.fillStyle='rgba(255,255,255,0.93)'; roundRectPath(ctx, x, cy-th/2, tw, th, th/2); ctx.fill();
+ ctx.strokeStyle='rgba(10,22,51,0.25)'; ctx.lineWidth=1; ctx.stroke();
+ ctx.fillStyle='#0A1633'; ctx.textAlign='left'; ctx.fillText(text, x+6, cy+0.5);
+ ctx.restore(); return { x, w:tw };
+}
+const labMid = o => o.type==='apnee' ? o.dist+(o.depl||0)/2 : o.type==='mannequin' ? o.dist+Math.min(o.remorque||0, POOL_LEN-o.dist)/2 : o.dist;
+function drawObsLabelsTop(top){
+ const {W,H,pad}=top, short=PW(W,pad)<560, fs=short?11:12;
+ currentPairLengths(sim.len).forEach(li=>{
+  const r=bandRectY(top, li), placed=[];
+  (D.obstacles[li]||[]).slice().sort((a,b)=>a.dist-b.dist).forEach(o=>{
+   if((o.type==='objet'||o.type==='mannequin') && o._taken) return;
+   const cx=m2x(getXPool(li, labMid(o)),W,pad,POOL_LEN), t=Store.obsLabel(o, short);
+   let cy=r.y+fs/2+5;
+   if(placed.some(p=>Math.abs(p-cx)<120)) cy=r.y+r.h-fs/2-5;
+   placed.push(cx); labelPill(ctxT, cx, cy, t, W, pad, fs);
+  });
+ });
+}
+function drawObsLabelsSide(side){
+ const {W,pad,surfaceY,bottomY}=side, short=PW(W,pad)<560, fs=short?11:12, li=sim.len, placed=[];
+ (D.obstacles[li]||[]).slice().sort((a,b)=>a.dist-b.dist).forEach(o=>{
+  if((o.type==='objet'||o.type==='mannequin') && o._taken) return;
+  const cx=m2x(getXPool(li, labMid(o)),W,pad,POOL_LEN), t=Store.obsLabel(o, short);
+  let cy = o.type==='tapis' ? surfaceY-22 : o.type==='apnee' ? surfaceY+(bottomY-surfaceY)*(0.8/DEPTH)-18 : surfaceY+(bottomY-surfaceY)*0.42;
+  if(placed.some(p=>Math.abs(p.x-cx)<120 && Math.abs(p.y-cy)<20)) cy+=24;
+  placed.push({x:cx,y:cy}); labelPill(ctxS, cx, cy, t, W, pad, fs);
+ });
+}
+
 function drawObstaclesSide(side){
  const {W,H,pad,surfaceY,bottomY}=side;
  const yAt=(m)=> surfaceY + (m/DEPTH)*(bottomY-surfaceY);
@@ -362,7 +395,6 @@ function drawObstaclesSide(side){
     ctxS.lineTo(xShaftEnd, y-headW/2);
     ctxS.lineTo(xShaftEnd, y+headW/2);
     ctxS.closePath(); ctxS.fill();
-    ctxS.font='14px Arial'; ctxS.fillText('apnée', x-18, y+22);
    }else if(obs.type==='mannequin'){
     const y=yAt(DEPTH)-4;
     ctxS.fillStyle='#ffeb3b';
@@ -1196,6 +1228,8 @@ function drawAll(){
  drawSplashTop(top);
  drawSwimmerSide(side, st);
  drawHoopsSideFront(side);
+ drawObsLabelsTop(top);
+ drawObsLabelsSide(side);
  drawSplashSide(side);
  onFrame();
 }

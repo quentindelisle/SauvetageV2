@@ -136,6 +136,23 @@ function draw(ctx, p, W, H, opts={}){
       }
       icon(ctx, o.type, x, yy, s, o2);
     });
+    // libellés en toutes lettres (pas sur les vignettes)
+    if(!compact && opts.names!==false && bandH>=18){
+      const fs=Math.max(10, Math.min(12, bandH*0.30)), placed=[];
+      ctx.font=`800 ${fs}px system-ui, -apple-system, Segoe UI, Roboto, Arial`; ctx.textBaseline='middle';
+      (p.obstacles[i]||[]).slice().sort((a,b)=>a.dist-b.dist).forEach((o,k)=>{
+        let mid=o.dist;
+        if(o.type==='apnee') mid=o.dist+(o.depl||0)/2;
+        if(o.type==='mannequin') mid=o.dist+Math.min(o.remorque||0, POOL-o.dist)/2;
+        const xm=mx(dir>0?mid:POOL-mid), t=Store.obsLabel(o, w<520), tw=ctx.measureText(t).width+10, th=fs+4;
+        let xl=Math.max(x0+2, Math.min(x1-tw-2, xm-tw/2));
+        // en haut du couloir, sinon en bas si ça chevauche le libellé précédent
+        let yl=y+2+th/2; if(placed.some(r=>xl<r.x+r.w+4 && xl+tw+4>r.x && r.y===yl)) yl=y+bandH-2-th/2;
+        placed.push({x:xl,w:tw,y:yl});
+        ctx.fillStyle='rgba(255,255,255,.92)'; rr(ctx, xl, yl-th/2, tw, th, th/2); ctx.fill();
+        ctx.fillStyle='#0A1633'; ctx.textAlign='left'; ctx.fillText(t, xl+5, yl+0.5);
+      });
+    }
     // longueur terminée
     if(opts.doneUpTo!=null && i<=opts.doneUpTo){
       rr(ctx, x0, y, w, bandH, compact?2:6); ctx.fillStyle=T.done; ctx.fill();
