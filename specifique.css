@@ -365,3 +365,5 @@ button.pl-cell{cursor:pointer}
 .sv-vu{font-size:12px;color:#5B6478}
 .sv-finish .sv-splits{margin-top:6px}
 .sv-lv{color:#0057B8}
+.sv-vc b i{font-style:normal;font-size:11px;font-weight:600;color:#5B6478}
+.sv-vc em{font-style:normal;font-size:12px;font-weight:700;color:#0A1633}

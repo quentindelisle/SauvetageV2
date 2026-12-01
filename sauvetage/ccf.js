@@ -204,7 +204,9 @@ function diagnose(p, x, o = {}){
     if (t === 'mannequin' && done < pl) add('rec', q.li, PEN, { oi:i, d:`${done} / ${pl} m` });
     const cover = t === 'apnee' || t === 'mannequin' ? done : (OBS_DIST[t] || 0);
     const lost = d - cover / vref, lim = t === 'mannequin' ? 6 : t === 'apnee' ? 3 : 2.5;
-    if (lost > lim) add(OBS_CODE[t], q.li, lost - (t === 'mannequin' ? 3 : 1), { oi:i, d:`${(Math.round(d * 10) / 10).toString().replace('.', ',')} s` });
+    const f1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+    if (lost > lim) add(OBS_CODE[t], q.li, lost - (t === 'mannequin' ? 3 : 1), { oi:i, dur:d, ref:cover / vref, lo:lost,
+      d:`${f1(d)} s au lieu d’environ ${f1(cover / vref)} s` });
   });
   // critères des piliers non réussis
   (o.pil || []).forEach(q => add('pil', null, 1, { pid:q.pid, ci:q.ci, d:q.t, a:q.a || [] }));
