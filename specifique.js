@@ -1280,6 +1280,38 @@ function rcSplits(p, x){
       <tr><td>Durée</td>${D.pairs.map(q => `<td>${tS(q.t)}</td>`).join('')}</tr>
       <tr><td>Vitesse</td>${D.pairs.map(q => `<td><b>${q.v ? fmtN(q.v, 2) : '—'}</b> m/s</td>`).join('')}</tr></table>` : ''}`;
 }
+function rcPlan(p){   // plan du parcours (image) avec les obstacles écrits en toutes lettres
+  try { const W = 720, H = 30 + p.n * 36, cv = document.createElement('canvas'), z = 2; cv.width = W * z; cv.height = H * z;
+    const ctx = cv.getContext('2d'); ctx.setTransform(z, 0, 0, z, 0, 0); Schema.draw(ctx, p, W, H, { theme:'light' });
+    return `<img class="rc-plan" src="${cv.toDataURL('image/png')}" alt="Plan du parcours">`; } catch(e) { return ''; }
+}
+function rcValid(o, a){   // validation de l'obstacle, faits bruts
+  if (!a) a = [0, 0, 0, 0];
+  if (o.type === 'mannequin') { const t = [a[2] ? `${PEN_K[2][1]}${a[2] > 1 ? ' × ' + a[2] : ''} (+${5 * a[2]} s)` : '', a[3] ? `${PEN_K[3][1]}${a[3] > 1 ? ' × ' + a[3] : ''} (+${5 * a[3]} s)` : ''].filter(Boolean);
+    return t.length ? `<span class="ko">${esc(t.join(' · '))}</span>` : '<span class="ok">✓ sans pénalité</span>'; }
+  return a[0] ? `<span class="ko">✗ Manqué (+${5 * a[0]} s)</span>` : a[1] ? `<span class="ko">✋ Saisi (+${5 * a[1]} s)</span>` : '<span class="ok">✓ Réussi</span>';
+}
+function rcDetail(p, x){
+  const D = splitData(p, x), ob = D.obs, sumO = vals(ob).reduce((a, b) => a + b, 0), tot = vals(D.rows.map(r => r.t)).reduce((a, b) => a + b, 0);
+  const rows = D.rows.map(r => {
+    const L = D.L.map((q, i) => ({ q, i })).filter(e => e.q.li === r.li);
+    return `<tr class="rc-len"><td><b>${esc(Store.lenLabel(r.li))}</b><br><small>${r.li * 25} → ${(r.li + 1) * 25} m</small></td><td>${L.length ? L.length + ' obstacle' + (L.length > 1 ? 's' : '') : 'nage'}</td><td><b>${tS(r.t)}</b></td><td><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td>
+        <td>${L.length && r.st != null ? `nage seule : ${fmtN(r.sd, 0)} m en ${tS(r.st)}${r.sw ? ` = ${fmtN(r.sw, 2)} m/s` : ''}` : ''}</td></tr>`
+      + L.map(e => { const o = e.q.o, t = ob[e.i], pl = CCF.plannedOf(o), dn = x.dd && x.dd[e.i] != null ? x.dd[e.i] : (t != null ? pl : null), dist = o.type === 'apnee' || o.type === 'mannequin';
+        return `<tr class="rc-ob"><td>↳ à ${o.dist} m</td><td>${esc(Store.obsLabel(o))}</td><td>${tS(t)}</td><td>${dist && dn && t ? fmtN(dn / t, 2) + ' m/s' : ''}</td>
+          <td>${dist && dn != null ? `<b class="${dn < pl ? 'ko' : 'ok'}">${dn} m réalisés / ${pl} m</b> · ` : ''}${rcValid(o, x.pe && x.pe[e.i])}</td></tr>`; }).join('');
+  }).join('');
+  const pen = CCF.penOf(x.pe);
+  return `<table class="pr-t rc-det"><thead><tr><th>Longueur / repère</th><th>À faire</th><th>Temps</th><th>Vitesse</th><th>Détail</th></tr></thead><tbody>${rows}
+      <tr class="rc-tot"><td colspan="2"><b>Total</b></td><td><b>${tS(tot)}</b></td><td></td><td>dont obstacles : ${tS(sumO)} · nage seule : ${x.sd != null ? x.sd + ' m' : ''}${x.st != null ? ' en ' + tS(x.st / 10) : ''}${pen.n ? ` · pénalités : ${pen.n} × 5 s` : ''}</td></tr></tbody></table>
+    ${D.pairs.length > 1 ? `<table class="pr-t rc-sp"><tr><th>Chaque 50 m</th>${D.pairs.map(q => `<th>${q.i * 25} → ${q.i * 25 + q.d} m</th>`).join('')}</tr>
+      <tr><td>Durée</td>${D.pairs.map(q => `<td>${tS(q.t)}</td>`).join('')}</tr><tr><td>Vitesse</td>${D.pairs.map(q => `<td><b>${q.v ? fmtN(q.v, 2) : '—'}</b> m/s</td>`).join('')}</tr></table>` : ''}`;
+}
+const RC_Q = ['Sur quelle(s) longueur(s) ta vitesse baisse-t-elle ? Que se passe-t-il à cet endroit ?',
+  'Quel obstacle te prend le plus de temps ? Combien de temps mettrais-tu pour nager la même distance ?',
+  'Ta vitesse en nage seule est-elle proche de ta vitesse de sauveteur ? Est-elle régulière d’une longueur à l’autre ?',
+  'Quels obstacles ou quelles distances as-tu manqués ? Quelles pénalités as-tu prises ?',
+  'Ce que je décide de travailler la prochaine fois :'];
 function rcPilier(n, sid, k, X){
   const r = res(n, sid); if (!X || !X.pi || !r) return '';
   const P = pilier(X.pi), a = r.v['P_' + X.pi]?.[k]; if (!P || !Array.isArray(a) || !a.some(v => v === 0 || v === 1)) return '';
@@ -1296,32 +1328,42 @@ function rcPass(n, s, k){
   }
   const I = passInfo(n, s.id, k); if (!I) return null;
   const E = I.E, sx = sexOf(s.id), w = I.x.st ? I.x.sd / (I.x.st / 10) : null, tg = targetOf(s.id, fieldById('vit'));
-  const Lo = lossList(I.p, I.x, I.issues).slice(0, 3);
-  return { I, html:`<div class="rc-pass"><h3>Passage ${k + 1} · ${esc(I.p.name)} <small>${I.p.n * 25} m</small></h3>
+  return { I, html:`<div class="rc-pass"><h3>Passage ${k + 1} · ${esc(I.p.name)} <small>${I.p.n * 25} m · ${esc(Store.summary(I.p))}</small></h3>
     <p>Temps : <b>${CCF.fmtT(E.raw)}</b>${E.pen.n ? ` + ${E.pen.n} pénalité${E.pen.n > 1 ? 's' : ''} × 5 s = <b>${CCF.fmtT(E.tR)}</b>` : ' · aucune pénalité'}
       ${E.est && E.t150 != null ? ` · ≈ ${CCF.fmtT(E.t150)} sur 150 m` : ''}${sx && E.tDeg ? ` · <b>Degré ${E.tDeg}</b> du temps` : ''}${E.nv ? ` · ⛔ ${esc(CCF.NV[E.nv])}` : ''}</p>
     ${w ? `<p>Nage seule (hors obstacles) : <b>${fmtV(w)}</b>${tg ? ` · ta vitesse de sauveteur : ${fmtV(tg)}` : ''}</p>` : ''}
-    ${rcSplits(I.p, I.x)}
-    ${Lo.length ? `<div class="rc-lo"><b>🔍 Où tu perds du temps</b><ol>${Lo.map(l => `<li><b>${esc(l.where)}</b> : ${esc(l.what)} → <b>≈ ${fmtN(l.s, 1)} s perdues</b></li>`).join('')}</ol></div>` : '<p class="rc-ok">✓ Pas de perte de temps nette : parcours régulier.</p>'}
+    ${rcDetail(I.p, I.x)}
     ${rcPilier(n, s.id, k, X)}
     ${sx && E.gap != null ? `<p class="rc-next">🎯 Pour le degré ${E.tDeg + 1} du temps : gagner <b>${fmtN(E.gap, 1)} s</b>${E.est ? ' sur ce parcours' : ` (temps à battre : ${CCF.fmtT(E.next)})`}</p>` : sx && E.tDeg === 4 ? '<p class="rc-next">🏆 Degré 4 du temps atteint</p>' : ''}</div>` };
 }
 function rcStudent(n, s, ctx){
   const P = []; for (let k = 0; k < tries(n); k++) { const q = rcPass(n, s, k); if (q) P.push(q); }
   if (!P.length) return '';
-  const x = LP(n), at = [...new Set(aggIssues(P.filter(q => q.I).map(q => q.I.issues)).filter(i => i.c !== 'pil').flatMap(i => i.a || []))].slice(0, 3).map(a => atelier(a)).filter(Boolean);
+  const x = LP(n);
   const pil = (x.pil || []).map(id => pilier(id)?.n).filter(Boolean), tk = (x.tk || []).map(t => t && t.name).filter(Boolean);
   return `<section class="pr-page rc-page"><header class="pr-h"><div><div class="pr-fam">Récap de la leçon</div><h1>${esc(rcName(s))}</h1></div><div class="pr-id">${esc(ctx)}</div></header>
     ${x.obj || pil.length || tk.length ? `<div class="pr-box">${x.obj ? `<div>📌 ${esc(x.obj)}</div>` : ''}${pil.length ? `<div><b>Pilier${pil.length > 1 ? 's' : ''} du jour :</b> ${esc(pil.join(' · '))}</div>` : ''}${tk.length ? `<div><b>Travail technique :</b> ${esc(tk.join(' · '))}</div>` : ''}</div>` : ''}
-    ${P.map(q => q.html).join('')}
-    ${at.length ? `<div class="pr-box ok"><b>💡 Pour progresser, ${at.length > 1 ? 'les ateliers conseillés' : 'l’atelier conseillé'} :</b> ${at.map(a => esc(a.n)).join(' · ')}</div>` : ''}</section>`;
+    ${P.map((q, j) => (q.I && !P.slice(0, j).some(o => o.I && o.I.p.id === q.I.p.id) ? `<div class="rc-pbox"><b>🗺️ Le parcours : ${esc(q.I.p.name)}</b>${rcPlan(q.I.p)}</div>` : '') + q.html).join('')}
+    ${P.some(q => q.I) ? `<div class="pr-box rc-q"><b>🧐 À toi d’analyser ta performance</b><ol>${RC_Q.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>` : ''}</section>`;
 }
 function printPages(html, title){
   let root = document.getElementById('sv-print'); if (!root) { root = document.createElement('div'); root.id = 'sv-print'; document.body.appendChild(root); }
   root.innerHTML = html;
-  /* une fiche = une page A4 : on réduit si elle dépasse */
+  /* une fiche = une page A4 : on réduit si elle dépasse (après chargement des images) */
   root.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:210mm;background:#fff';
+  Promise.all([...root.querySelectorAll('img')].map(i => i.decode ? i.decode().catch(() => {}) : null)).then(() => printFit(root, title));
+}
+function printFit(root, title){
   const mm = 3.7795, maxH = 272 * mm;
+  /* récap trop long (plusieurs passages) : on le répartit sur plusieurs pages, sans couper un bloc */
+  root.querySelectorAll('.rc-page').forEach(pg => {
+    if (pg.scrollHeight <= maxH * 1.4) return;   // un passage : réduit sur une page
+    const kids = [...pg.children], head = kids.shift(); let cur = pg, after = pg; pg.innerHTML = ''; pg.appendChild(head);
+    kids.forEach(k => { cur.appendChild(k);
+      if (cur.scrollHeight > maxH && cur.children.length > 1 + (cur === pg ? 0 : 0) && !(cur.children.length === 2 && cur !== pg)) {
+        const np = document.createElement('section'); np.className = 'pr-page rc-page'; const h = head.cloneNode(true); const h1 = h.querySelector('h1'); if (h1) h1.textContent += ' (suite)';
+        np.appendChild(h); np.appendChild(k); after.after(np); after = np; cur = np; } });
+  });
   root.querySelectorAll('.pr-page').forEach(pg => { pg.style.zoom = ''; const h = pg.scrollHeight; if (h > maxH) pg.style.zoom = String(Math.max(0.45, Math.floor(maxH / h * 100) / 100)); });
   root.style.cssText = '';
   const t0 = document.title; if (title) document.title = title;   // nom proposé pour le fichier PDF
@@ -1340,7 +1382,7 @@ function recapPrint(n){
 function recapCard(n){
   const nb = S.students.filter(s => { for (let k = 0; k < tries(n); k++) if (res(n, s.id)?.x?.[k]) return true; return false; }).length;
   return `<div class="card"><div class="btn-row spread"><div><h3 style="margin:0">📄 Récap pour les élèves</h3>
-      <div class="muted small">Un PDF, une page par élève (${nb} élève${nb > 1 ? 's' : ''} avec des passages) : temps, vitesses et durées de chaque 25 m et 50 m, pertes de temps, pilier observé, atelier conseillé. Uniquement le prénom et l’initiale du nom : à déposer sur le drive de la classe.</div></div>
+      <div class="muted small">Un PDF, une page par élève (${nb} élève${nb > 1 ? 's' : ''} avec des passages) : plan du parcours, temps de chaque longueur et de chaque obstacle, vitesses, distances réalisées, pénalités, pilier observé et questions pour qu’il analyse lui-même sa performance. Uniquement le prénom et l’initiale du nom : à déposer sur le drive de la classe.</div></div>
     <button class="btn primary" data-action="svRecap" data-n="${n}" ${nb ? '' : 'disabled'}>📄 Générer le PDF</button></div>
     <p class="muted small" style="margin:6px 0 0">Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».</p></div>`;
 }
