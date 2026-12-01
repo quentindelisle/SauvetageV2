@@ -742,7 +742,7 @@ function issuesHTML(list, p, max = 6){
   const top = Math.max(...list.map(i => i.s), 1);
   return `<ol class="sv-iss">${list.slice(0, max).map(i => { const T = issueTxt(i, p), at = i.a.length ? i.a : (i.pid ? PIL_AT[i.pid] || [] : []);
     return `<li><div><b>${esc(T.t)}</b>${T.where ? ` <span class="muted">· ${esc(T.where)}</span>` : ''}${T.det ? ` <span class="pill">${esc(T.det)}</span>` : ''}${i.nb > 1 ? ` <span class="pill">${i.nb} fois</span>` : ''}</div>
-      ${i.s >= 0.5 ? `<span class="sv-lost"><i style="width:${Math.max(4, Math.round(i.s / top * 100))}%"></i><em>≈ ${fmtN(i.s, 1)} s</em></span>` : ''}
+      ${i.s >= 0.5 ? `<span class="sv-lost"><i style="width:${Math.max(4, Math.round(i.s / top * 100))}%"></i><em>≈ ${fmtN(i.lo != null ? i.lo : i.s, 1)} s perdues</em></span>` : ''}
       ${at.length ? `<small class="muted">Atelier conseillé : ${at.map(a => esc(atelier(a)?.n || a)).join(' ou ')}</small>` : ''}</li>`; }).join('')}</ol>`;
 }
 const degChip = (d, txt) => `<span class="sv-deg sv-d${d}">Degré ${d}${txt ? ' · ' + esc(txt) : ''}</span>`;
@@ -770,7 +770,7 @@ function passMini(n, sid, k){
 }
 /* ---------- temps de passage : vitesse de chaque 25 m et de chaque 50 m, pertes de temps localisées ---------- */
 const OBSD = { cerceau:2, objet:2, tapis:3 };
-const tS = v => v == null ? '—' : v < 60 ? fmtN(v, 1) + ' s' : CCF.fmtT(v);
+const tS = v => v == null ? '—' : fmtN(v, 1) + ' s';
 function splitData(p, x){
   const L = CCF.flat(p), lens = (x.l || []).map(v => v == null ? null : v / 10), obs = (x.o || []).map(v => v == null ? null : v / 10);
   const rows = lens.map((t, li) => { let od = 0, ot = 0, mq = false;
@@ -785,17 +785,17 @@ function lossList(p, x, issues){
   const D = splitData(p, x), out = [];
   const ref = vals(D.rows.filter(r => !r.mq).map(r => r.sw)); const vref = ref.length ? Math.max(...ref) : null;
   if (vref) D.rows.forEach(r => { if (r.mq || !r.sw || !r.sd) return; const lost = r.sd / r.sw - r.sd / vref;
-    if (lost >= 0.8) out.push({ s:lost, where:`${Store.lenLabel(r.li)} (${r.li * 25} → ${(r.li + 1) * 25} m)`, what:`nage plus lente que ta meilleure longueur (${fmtN(r.sw, 2)} m/s au lieu de ${fmtN(vref, 2)})` }); });
+    if (lost >= 0.8) out.push({ s:lost, where:`${Store.lenLabel(r.li)} (${r.li * 25} → ${(r.li + 1) * 25} m)`, what:`nage seule : ${fmtN(r.sd / r.sw, 1)} s pour ${fmtN(r.sd, 0)} m (${fmtN(r.sw, 2)} m/s), au lieu de ${fmtN(r.sd / vref, 1)} s à ta meilleure vitesse (${fmtN(vref, 2)} m/s)` }); });
   (issues || []).forEach(i => { if (['vit', 'irr', 'reg', 'ent', 'pil'].includes(i.c) || i.s < 0.8 && !['man', 'sai', 'pri', 'vr'].includes(i.c)) return;
-    const T = issueTxt(i, p); out.push({ s:i.s, where:T.where || (i.li != null ? Store.lenLabel(i.li) : ''), what:T.t + (T.det ? ' · ' + T.det : '') }); });
+    const T = issueTxt(i, p); out.push({ s:i.lo != null ? i.lo : i.s, where:T.where || (i.li != null ? Store.lenLabel(i.li) : ''), what:T.t + (T.det ? ' : ' + T.det + (i.lo != null ? ' à ta vitesse de nage' : '') : '') }); });
   const g = (issues || []).find(i => i.c === 'reg'); if (g && g.s >= 0.8) out.push({ s:g.s, where:'2e moitié du parcours', what:'tu ralentis : effort mal réparti' });
   return out.sort((a, b) => b.s - a.s);
 }
 function speedStrip(p, x){
   if (!p || !x || !x.l) return '';
   const D = splitData(p, x); if (!D.rows.some(r => r.v)) return '';
-  return `<div class="sv-vstrip"><span class="sv-vlab">🚀 Vitesse / 25 m</span>${D.rows.map(r => `<span class="sv-vc"><small>${esc(Store.lenLabel(r.li))}</small><b>${r.v ? fmtN(r.v, 2) : '—'}</b></span>`).join('')}<span class="sv-vu">m/s</span></div>
-    <div class="sv-vstrip"><span class="sv-vlab">🚀 Vitesse / 50 m</span>${D.pairs.map(q => `<span class="sv-vc sv-v50"><small>${q.i * 25} → ${q.i * 25 + q.d} m</small><b>${q.v ? fmtN(q.v, 2) : '—'}</b></span>`).join('')}<span class="sv-vu">m/s</span></div>`;
+  return `<div class="sv-vstrip"><span class="sv-vlab">🚀 Chaque 25 m</span>${D.rows.map(r => `<span class="sv-vc"><small>${esc(Store.lenLabel(r.li))}</small><b>${r.v ? fmtN(r.v, 2) : '—'} <i>m/s</i></b><em>${tS(r.t)}</em></span>`).join('')}</div>
+    <div class="sv-vstrip"><span class="sv-vlab">🚀 Chaque 50 m</span>${D.pairs.map(q => `<span class="sv-vc sv-v50"><small>${q.i * 25} → ${q.i * 25 + q.d} m</small><b>${q.v ? fmtN(q.v, 2) : '—'} <i>m/s</i></b><em>${tS(q.t)}</em></span>`).join('')}</div>`;
 }
 function splitsHTML(p, x, issues, max = 6){
   if (!p || !x || !x.l) return '';
@@ -808,7 +808,7 @@ function splitsHTML(p, x, issues, max = 6){
         ${pr ? `<td rowspan="${pr.d === 50 ? 2 : 1}" class="sv-50"><small>${pr.i * 25} → ${pr.i * 25 + pr.d} m</small><b>${pr.v ? fmtN(pr.v, 2) : '—'} m/s</b><small>${tS(pr.t)}</small></td>` : ''}</tr>`; }).join('')}</tbody></table></div>
     <small class="muted">Vitesse = distance ÷ temps de la longueur, obstacles compris · nage seule = hors obstacles.</small></div>
     <div class="sv-eyebrow" style="margin-top:12px">🔍 Où le nageur perd du temps</div>
-    ${Lo.length ? `<ol class="sv-iss">${Lo.slice(0, max).map(l => `<li><div><b>${esc(l.where)}</b> : ${esc(l.what)}</div><span class="sv-lost"><i style="width:${Math.max(4, Math.round(l.s / top * 100))}%"></i><em>≈ ${fmtN(l.s, 1)} s</em></span></li>`).join('')}</ol>`
+    ${Lo.length ? `<ol class="sv-iss">${Lo.slice(0, max).map(l => `<li><div><b>${esc(l.where)}</b> : ${esc(l.what)}</div><span class="sv-lost"><i style="width:${Math.max(4, Math.round(l.s / top * 100))}%"></i><em>≈ ${fmtN(l.s, 1)} s perdues</em></span></li>`).join('')}</ol>`
       : '<p class="sv-ok">✓ Pas de perte de temps nette repérée : parcours régulier.</p>'}`;
 }
 function segHTML(I){
@@ -1264,19 +1264,89 @@ function tkPrintHTML(t, ctx, sec){
 }
 function tkPrint(list, ctx, onePage){
   if (!list.length) return toast('Rien à imprimer');
-  let root = document.getElementById('sv-print'); if (!root) { root = document.createElement('div'); root.id = 'sv-print'; document.body.appendChild(root); }
-  root.innerHTML = onePage && list.length > 1
+  printPages(onePage && list.length > 1
     ? `<section class="pr-page">${list.map(t => tkPrintHTML(TECH.normalize(t), ctx, true)).join('')}<footer class="pr-f">${esc(CFG.name)} · ${esc(ctx)} · ${esc(CFG.author)} · N'EPS</footer></section>`
-    : list.map(t => tkPrintHTML(TECH.normalize(t), ctx)).join('');
-  /* une situation = une seule page A4 : on réduit la fiche si elle dépasse (zone utile 186 × 271 mm) */
-  root.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:186mm;background:#fff';
-  const mm = 3.7795, maxH = 250 * mm;   // marge de sécurité (différences de rendu à l'impression)
+    : list.map(t => tkPrintHTML(TECH.normalize(t), ctx)).join(''), `Travail technique - ${ctx}`);
+}
+/* ---------- récap de la leçon pour les élèves (PDF anonymisé : prénom + initiale, à déposer sur un drive) ---------- */
+const rcName = s => `${s.prenom || ''} ${(s.nom || '').trim() ? (s.nom || '').trim()[0].toUpperCase() + '.' : ''}`.trim() || '?';
+function rcSplits(p, x){
+  if (!p || !x || !x.l || !x.l.some(v => v != null)) return '';
+  const D = splitData(p, x);
+  return `<table class="pr-t rc-sp"><tr><th>Chaque 25 m</th>${D.rows.map(r => `<th>${esc(Store.lenLabel(r.li))}</th>`).join('')}</tr>
+      <tr><td>Durée</td>${D.rows.map(r => `<td>${tS(r.t)}</td>`).join('')}</tr>
+      <tr><td>Vitesse</td>${D.rows.map(r => `<td><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td>`).join('')}</tr></table>
+    ${D.pairs.length > 1 || D.pairs[0]?.d === 50 ? `<table class="pr-t rc-sp"><tr><th>Chaque 50 m</th>${D.pairs.map(q => `<th>${q.i * 25} → ${q.i * 25 + q.d} m</th>`).join('')}</tr>
+      <tr><td>Durée</td>${D.pairs.map(q => `<td>${tS(q.t)}</td>`).join('')}</tr>
+      <tr><td>Vitesse</td>${D.pairs.map(q => `<td><b>${q.v ? fmtN(q.v, 2) : '—'}</b> m/s</td>`).join('')}</tr></table>` : ''}`;
+}
+function rcPilier(n, sid, k, X){
+  const r = res(n, sid); if (!X || !X.pi || !r) return '';
+  const P = pilier(X.pi), a = r.v['P_' + X.pi]?.[k]; if (!P || !Array.isArray(a) || !a.some(v => v === 0 || v === 1)) return '';
+  return `<div class="rc-pil"><b>👀 ${esc(P.n)}</b>${P.cr.map((c, i) => a[i] == null ? '' : `<span class="${a[i] ? 'ok' : 'ko'}">${a[i] ? '✓' : '✗'} ${esc(c.t)}</span>`).join('')}</div>`;
+}
+function rcPass(n, s, k){
+  const r = res(n, s.id), X = r && r.x && r.x[k]; if (!X) return null;
+  if (X.t) {   // test S1 : vitesse de nage de sauveteur
+    const v = rawVal(n, s.id, fieldById('vit'), k), L = (X.l || []).filter(t => t != null), tt = L.reduce((a, b) => a + b, 0) / 10;
+    if (v == null && !L.length) return null;
+    const p = { n:L.length, obstacles:L.map(() => []) };
+    return { s:null, html:`<div class="rc-pass"><h3>Essai ${k + 1} · Test de vitesse <small>${L.length * 25} m</small></h3>
+      <p>${L.length ? `Temps : <b>${tS(tt)}</b> · ` : ''}Vitesse de nage de sauveteur : <b>${v != null ? fmtV(v) : '—'}</b></p>${rcSplits(p, X)}</div>` };
+  }
+  const I = passInfo(n, s.id, k); if (!I) return null;
+  const E = I.E, sx = sexOf(s.id), w = I.x.st ? I.x.sd / (I.x.st / 10) : null, tg = targetOf(s.id, fieldById('vit'));
+  const Lo = lossList(I.p, I.x, I.issues).slice(0, 3);
+  return { I, html:`<div class="rc-pass"><h3>Passage ${k + 1} · ${esc(I.p.name)} <small>${I.p.n * 25} m</small></h3>
+    <p>Temps : <b>${CCF.fmtT(E.raw)}</b>${E.pen.n ? ` + ${E.pen.n} pénalité${E.pen.n > 1 ? 's' : ''} × 5 s = <b>${CCF.fmtT(E.tR)}</b>` : ' · aucune pénalité'}
+      ${E.est && E.t150 != null ? ` · ≈ ${CCF.fmtT(E.t150)} sur 150 m` : ''}${sx && E.tDeg ? ` · <b>Degré ${E.tDeg}</b> du temps` : ''}${E.nv ? ` · ⛔ ${esc(CCF.NV[E.nv])}` : ''}</p>
+    ${w ? `<p>Nage seule (hors obstacles) : <b>${fmtV(w)}</b>${tg ? ` · ta vitesse de sauveteur : ${fmtV(tg)}` : ''}</p>` : ''}
+    ${rcSplits(I.p, I.x)}
+    ${Lo.length ? `<div class="rc-lo"><b>🔍 Où tu perds du temps</b><ol>${Lo.map(l => `<li><b>${esc(l.where)}</b> : ${esc(l.what)} → <b>≈ ${fmtN(l.s, 1)} s perdues</b></li>`).join('')}</ol></div>` : '<p class="rc-ok">✓ Pas de perte de temps nette : parcours régulier.</p>'}
+    ${rcPilier(n, s.id, k, X)}
+    ${sx && E.gap != null ? `<p class="rc-next">🎯 Pour le degré ${E.tDeg + 1} du temps : gagner <b>${fmtN(E.gap, 1)} s</b>${E.est ? ' sur ce parcours' : ` (temps à battre : ${CCF.fmtT(E.next)})`}</p>` : sx && E.tDeg === 4 ? '<p class="rc-next">🏆 Degré 4 du temps atteint</p>' : ''}</div>` };
+}
+function rcStudent(n, s, ctx){
+  const P = []; for (let k = 0; k < tries(n); k++) { const q = rcPass(n, s, k); if (q) P.push(q); }
+  if (!P.length) return '';
+  const x = LP(n), at = [...new Set(aggIssues(P.filter(q => q.I).map(q => q.I.issues)).filter(i => i.c !== 'pil').flatMap(i => i.a || []))].slice(0, 3).map(a => atelier(a)).filter(Boolean);
+  const pil = (x.pil || []).map(id => pilier(id)?.n).filter(Boolean), tk = (x.tk || []).map(t => t && t.name).filter(Boolean);
+  return `<section class="pr-page rc-page"><header class="pr-h"><div><div class="pr-fam">Récap de la leçon</div><h1>${esc(rcName(s))}</h1></div><div class="pr-id">${esc(ctx)}</div></header>
+    ${x.obj || pil.length || tk.length ? `<div class="pr-box">${x.obj ? `<div>📌 ${esc(x.obj)}</div>` : ''}${pil.length ? `<div><b>Pilier${pil.length > 1 ? 's' : ''} du jour :</b> ${esc(pil.join(' · '))}</div>` : ''}${tk.length ? `<div><b>Travail technique :</b> ${esc(tk.join(' · '))}</div>` : ''}</div>` : ''}
+    ${P.map(q => q.html).join('')}
+    ${at.length ? `<div class="pr-box ok"><b>💡 Pour progresser, ${at.length > 1 ? 'les ateliers conseillés' : 'l’atelier conseillé'} :</b> ${at.map(a => esc(a.n)).join(' · ')}</div>` : ''}</section>`;
+}
+function printPages(html, title){
+  let root = document.getElementById('sv-print'); if (!root) { root = document.createElement('div'); root.id = 'sv-print'; document.body.appendChild(root); }
+  root.innerHTML = html;
+  /* une fiche = une page A4 : on réduit si elle dépasse */
+  root.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:210mm;background:#fff';
+  const mm = 3.7795, maxH = 272 * mm;
   root.querySelectorAll('.pr-page').forEach(pg => { pg.style.zoom = ''; const h = pg.scrollHeight; if (h > maxH) pg.style.zoom = String(Math.max(0.45, Math.floor(maxH / h * 100) / 100)); });
   root.style.cssText = '';
+  const t0 = document.title; if (title) document.title = title;   // nom proposé pour le fichier PDF
   document.body.classList.add('sv-printing');
-  const done = () => { document.body.classList.remove('sv-printing'); root.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  const done = () => { document.body.classList.remove('sv-printing'); root.innerHTML = ''; document.title = t0; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done); setTimeout(() => window.print(), 60); setTimeout(() => { if (!window.matchMedia('print').matches) done(); }, 4000);
 }
+function recapPrint(n){
+  const d = lesson(n).done ? new Date(lesson(n).done) : new Date(), ds = d.toLocaleDateString('fr-FR');
+  const ctx = `${className()} · ${lessonLabel(n)} · ${ds}`;
+  const st = [...S.students].sort((a, b) => rcName(a).localeCompare(rcName(b), 'fr'));
+  const pages = st.map(s => rcStudent(n, s, ctx)).filter(Boolean);
+  if (!pages.length) return toast('Aucun passage enregistré dans cette leçon');
+  printPages(pages.join(''), `Récap ${className()} - Leçon ${n} - ${ds.replace(/\//g, '-')}`);
+}
+function recapCard(n){
+  const nb = S.students.filter(s => { for (let k = 0; k < tries(n); k++) if (res(n, s.id)?.x?.[k]) return true; return false; }).length;
+  return `<div class="card"><div class="btn-row spread"><div><h3 style="margin:0">📄 Récap pour les élèves</h3>
+      <div class="muted small">Un PDF, une page par élève (${nb} élève${nb > 1 ? 's' : ''} avec des passages) : temps, vitesses et durées de chaque 25 m et 50 m, pertes de temps, pilier observé, atelier conseillé. Uniquement le prénom et l’initiale du nom : à déposer sur le drive de la classe.</div></div>
+    <button class="btn primary" data-action="svRecap" data-n="${n}" ${nb ? '' : 'disabled'}>📄 Générer le PDF</button></div>
+    <p class="muted small" style="margin:6px 0 0">Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».</p></div>`;
+}
+const _profFin = profFin;
+profFin = function(){ return recapCard(curLesson()) + _profFin(); };
+
 /* fiche lisible au bord du bassin (tablette de groupe, projection) */
 function tkFicheHTML(t, opts = {}){
   const F = TECH.FAM[t.fam] || {};
@@ -1520,6 +1590,7 @@ Object.assign(ACT, {
   tkEditL: d => { const t = LP(curLesson()).tk[+d.i]; if (t) openTkEditor(t, { lesson:curLesson(), li:+d.i }); },
   tkProj: d => { TKE_P = LP(curLesson()).tk[+d.i]; if (TKE_P) go('tkProj'); },
   /* éditeur */
+  svRecap: d => recapPrint(+d.n || curLesson()),
   tkPrintL: d => { const n = curLesson(), L = LP(n).tk, list = d.i === '' || d.i == null ? L : [L[+d.i]].filter(Boolean); tkPrint(list, `${className()} · ${lessonLabel(n)}`, true); },
   tkPrintId: d => { const t = tkFind(d.id); if (t) tkPrint([t], className()); },
   tkPrintSit: () => { const s = sitById(UI.sitId); if (s && s.tk) tkPrint([s.tk], nameOf(s.sid) + ' · ' + className()); },

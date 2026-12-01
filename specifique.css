@@ -314,7 +314,7 @@ button.pl-cell{cursor:pointer}
   body.sv-printing > *:not(#sv-print){display:none!important}
   body.sv-printing #sv-print{display:block;position:static!important}
   body.sv-printing{background:#fff}
-  @page{size:A4;margin:12mm}
+  @page{size:A4;margin:0}   /* pas de marge → le navigateur n'ajoute ni lien ni date en en-tête / pied de page */
 }
 /* fiche imprimable : mêmes styles à l'écran (mesure pour tenir sur une page) et à l'impression */
 #sv-print .pr-page{page-break-after:always;break-after:page;overflow:hidden;page-break-inside:avoid;font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;line-height:1.25}
@@ -367,3 +367,13 @@ button.pl-cell{cursor:pointer}
 .sv-lv{color:#0057B8}
 .sv-vc b i{font-style:normal;font-size:11px;font-weight:600;color:#5B6478}
 .sv-vc em{font-style:normal;font-size:12px;font-weight:700;color:#0A1633}
+
+/* v1.8 : pages imprimées sans marge navigateur (marge intérieure) + récap élève */
+#sv-print .pr-page{box-sizing:border-box;width:210mm;padding:12mm}
+#sv-print .rc-pass{break-inside:avoid;border:1.2px solid #bbb;border-radius:6px;padding:4px 8px;margin:6px 0}
+#sv-print .rc-pass h3{margin:2px 0 3px;font-size:12.5pt;color:#0062C4} #sv-print .rc-pass h3 small{color:#555;font-weight:400;font-size:9.5pt}
+#sv-print .rc-pass p{margin:2px 0}
+#sv-print .rc-sp{margin:4px 0;font-size:9pt} #sv-print .rc-sp th,#sv-print .rc-sp td{padding:2px 4px;text-align:center} #sv-print .rc-sp td:first-child,#sv-print .rc-sp th:first-child{text-align:left;white-space:nowrap}
+#sv-print .rc-lo ol{margin:2px 0;padding-left:18px;font-size:10pt}
+#sv-print .rc-pil{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:10pt;margin:3px 0} #sv-print .rc-pil .ok{color:#2E7D1E} #sv-print .rc-pil .ko{color:#C62828}
+#sv-print .rc-ok{color:#2E7D1E} #sv-print .rc-next{font-weight:700;color:#B25E00}
