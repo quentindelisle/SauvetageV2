@@ -276,8 +276,8 @@ function finishCard(c){
   let sp = '';
   if (w.v && CH.nv !== 'ab') {
     if (CH.test) sp = `⏱️ Vitesse de nage de sauveteur : <b>${fmtV(w.v)}</b>${t != null ? ` <span class="muted">(cible actuelle : ${fmtV(t)})</span>` : ''}`;
-    else if (t != null) { const e = w.v / t - 1, ok = Math.abs(e) <= 0.10; sp = `🏊 Nage seule : <b>${fmtV(w.v)}</b> · vitesse de sauveteur ${fmtV(t)} · <span class="${ok ? 'sv-ok' : 'sv-ko'}">${gapTxt(w.v, t)}${ok ? ' · vitesse stable 👍' : ''}</span>`; }
-    else sp = `🏊 Nage seule : <b>${fmtV(w.v)}</b> <span class="muted">(pas encore de vitesse de sauveteur)</span>`;
+    else if (t != null) { const e = w.v / t - 1, ok = Math.abs(e) <= 0.10; sp = `🏊 Vitesse de nage (sans obstacle) : <b>${fmtV(w.v)}</b> · vitesse de sauveteur ${fmtV(t)} · <span class="${ok ? 'sv-ok' : 'sv-ko'}">${gapTxt(w.v, t)}${ok ? ' · vitesse stable 👍' : ''}</span>`; }
+    else sp = `🏊 Vitesse de nage (sans obstacle) : <b>${fmtV(w.v)}</b> <span class="muted">(pas encore de vitesse de sauveteur)</span>`;
   }
   const n = CH.n, more = CH.saved && !CH.sit ? nextTry(n, CH.sid) : null, I = CH.test ? null : chInfo(c);
   return `<div class="card sv-finish"><div class="sv-fin-t">${CH.nv === 'ab' ? '🏳️ Abandon · ' : 'Arrivée · '}${Chrono.fmt(total)}${pen.n ? ` <small>+ ${pen.n} × 5 s = <b>${Chrono.fmt(total + pen.sec * 1000)}</b></small>` : ''}</div>
@@ -802,11 +802,11 @@ function splitsHTML(p, x, issues, max = 6){
   const D = splitData(p, x), Lo = lossList(p, x, issues), top = Math.max(1, ...Lo.map(l => l.s));
   const vs = vals(D.rows.map(r => r.v)), vb = vs.length ? Math.max(...vs) : null;
   return `<div class="sv-splits"><div class="sv-eyebrow">📊 Vitesses et temps de passage</div>${speedStrip(p, x)}
-    <div class="scroll-x"><table class="tbl sv-split"><thead><tr><th>25 m</th><th>Temps</th><th>Vitesse</th><th>Nage seule</th><th>50 m</th></tr></thead><tbody>
+    <div class="scroll-x"><table class="tbl sv-split"><thead><tr><th>25 m</th><th>Temps</th><th>Vitesse de course</th><th>Vitesse de nage</th><th>50 m</th></tr></thead><tbody>
     ${D.rows.map((r, i) => { const pr = i % 2 === 0 ? D.pairs[i / 2] : null;
       return `<tr><td class="nm">${esc(Store.lenLabel(r.li))}${r.nObs ? ` <small class="muted">· ${r.nObs} obst.</small>` : ''}</td><td>${tS(r.t)}</td><td class="${r.v && vb && r.v === vb ? 'sv-best' : ''}"><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td><td>${r.sw ? fmtN(r.sw, 2) + ' m/s' : '—'}</td>
         ${pr ? `<td rowspan="${pr.d === 50 ? 2 : 1}" class="sv-50"><small>${pr.i * 25} → ${pr.i * 25 + pr.d} m</small><b>${pr.v ? fmtN(pr.v, 2) : '—'} m/s</b><small>${tS(pr.t)}</small></td>` : ''}</tr>`; }).join('')}</tbody></table></div>
-    <small class="muted">Vitesse = distance ÷ temps de la longueur, obstacles compris · nage seule = hors obstacles.</small></div>
+    <small class="muted">Vitesse de course = 25 m ÷ temps de la longueur, obstacles compris · vitesse de nage = distance nagée sans obstacle ÷ temps passé sans obstacle.</small></div>
     <div class="sv-eyebrow" style="margin-top:12px">🔍 Où le nageur perd du temps</div>
     ${Lo.length ? `<ol class="sv-iss">${Lo.slice(0, max).map(l => `<li><div><b>${esc(l.where)}</b> : ${esc(l.what)}</div><span class="sv-lost"><i style="width:${Math.max(4, Math.round(l.s / top * 100))}%"></i><em>≈ ${fmtN(l.s, 1)} s perdues</em></span></li>`).join('')}</ol>`
       : '<p class="sv-ok">✓ Pas de perte de temps nette repérée : parcours régulier.</p>'}`;
@@ -1292,23 +1292,27 @@ function rcValid(o, a){   // validation de l'obstacle, faits bruts
 }
 function rcDetail(p, x){
   const D = splitData(p, x), ob = D.obs, sumO = vals(ob).reduce((a, b) => a + b, 0), tot = vals(D.rows.map(r => r.t)).reduce((a, b) => a + b, 0);
+  const sdT = vals(D.rows.map(r => r.st != null ? r.sd : null)).reduce((a, b) => a + b, 0), stT = vals(D.rows.map(r => r.st)).reduce((a, b) => a + b, 0);
   const rows = D.rows.map(r => {
     const L = D.L.map((q, i) => ({ q, i })).filter(e => e.q.li === r.li);
-    return `<tr class="rc-len"><td><b>${esc(Store.lenLabel(r.li))}</b><br><small>${r.li * 25} → ${(r.li + 1) * 25} m</small></td><td>${L.length ? L.length + ' obstacle' + (L.length > 1 ? 's' : '') : 'nage'}</td><td><b>${tS(r.t)}</b></td><td><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td>
-        <td>${L.length && r.st != null ? `nage seule : ${fmtN(r.sd, 0)} m en ${tS(r.st)}${r.sw ? ` = ${fmtN(r.sw, 2)} m/s` : ''}` : ''}</td></tr>`
+    return `<tr class="rc-len"><td><b>${esc(Store.lenLabel(r.li))}</b> <small>${r.li * 25} → ${(r.li + 1) * 25} m</small></td><td>${L.length ? L.length + ' obstacle' + (L.length > 1 ? 's' : '') : 'nage seule'}</td>
+        <td><b>${tS(r.t)}</b></td><td><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td>
+        <td>${r.st != null ? `${tS(r.st)} <small>pour ${fmtN(r.sd, 0)} m</small>` : '—'}</td><td><b>${r.sw ? fmtN(r.sw, 2) : '—'}</b> m/s</td><td></td></tr>`
       + L.map(e => { const o = e.q.o, t = ob[e.i], pl = CCF.plannedOf(o), dn = x.dd && x.dd[e.i] != null ? x.dd[e.i] : (t != null ? pl : null), dist = o.type === 'apnee' || o.type === 'mannequin';
-        return `<tr class="rc-ob"><td>↳ à ${o.dist} m</td><td>${esc(Store.obsLabel(o))}</td><td>${tS(t)}</td><td>${dist && dn && t ? fmtN(dn / t, 2) + ' m/s' : ''}</td>
+        return `<tr class="rc-ob"><td>↳ à ${o.dist} m</td><td>${esc(Store.obsLabel(o))}</td><td>${tS(t)}</td><td>${dist && dn && t ? fmtN(dn / t, 2) + ' m/s' : ''}</td><td></td><td></td>
           <td>${dist && dn != null ? `<b class="${dn < pl ? 'ko' : 'ok'}">${dn} m réalisés / ${pl} m</b> · ` : ''}${rcValid(o, x.pe && x.pe[e.i])}</td></tr>`; }).join('');
   }).join('');
   const pen = CCF.penOf(x.pe);
-  return `<table class="pr-t rc-det"><thead><tr><th>Longueur / repère</th><th>À faire</th><th>Temps</th><th>Vitesse</th><th>Détail</th></tr></thead><tbody>${rows}
-      <tr class="rc-tot"><td colspan="2"><b>Total</b></td><td><b>${tS(tot)}</b></td><td></td><td>dont obstacles : ${tS(sumO)} · nage seule : ${x.sd != null ? x.sd + ' m' : ''}${x.st != null ? ' en ' + tS(x.st / 10) : ''}${pen.n ? ` · pénalités : ${pen.n} × 5 s` : ''}</td></tr></tbody></table>
+  return `<table class="pr-t rc-det"><thead><tr><th>Longueur / repère</th><th>À faire</th><th>Temps</th><th>Vitesse de course<br><small>obstacles compris</small></th><th>Temps sans obstacle</th><th>Vitesse de nage<br><small>sans obstacle</small></th><th>Obstacle : réalisé</th></tr></thead><tbody>${rows}
+      <tr class="rc-tot"><td colspan="2"><b>Total</b></td><td><b>${tS(tot)}</b></td><td><b>${tot ? fmtN(p.n * 25 / tot, 2) : '—'}</b> m/s</td><td><b>${tS(stT)}</b> <small>pour ${fmtN(sdT, 0)} m</small></td><td><b>${stT ? fmtN(sdT / stT, 2) : '—'}</b> m/s</td>
+        <td>temps dans les obstacles : ${tS(sumO)}${pen.n ? ` · pénalités : ${pen.n} × 5 s` : ''}</td></tr></tbody></table>
+    <p class="rc-def">Vitesse de nage = distance nagée sans obstacle ÷ temps passé sans obstacle (tout le temps de la longueur moins le temps chronométré sur ses obstacles).</p>
     ${D.pairs.length > 1 ? `<table class="pr-t rc-sp"><tr><th>Chaque 50 m</th>${D.pairs.map(q => `<th>${q.i * 25} → ${q.i * 25 + q.d} m</th>`).join('')}</tr>
       <tr><td>Durée</td>${D.pairs.map(q => `<td>${tS(q.t)}</td>`).join('')}</tr><tr><td>Vitesse</td>${D.pairs.map(q => `<td><b>${q.v ? fmtN(q.v, 2) : '—'}</b> m/s</td>`).join('')}</tr></table>` : ''}`;
 }
 const RC_Q = ['Sur quelle(s) longueur(s) ta vitesse baisse-t-elle ? Que se passe-t-il à cet endroit ?',
   'Quel obstacle te prend le plus de temps ? Combien de temps mettrais-tu pour nager la même distance ?',
-  'Ta vitesse en nage seule est-elle proche de ta vitesse de sauveteur ? Est-elle régulière d’une longueur à l’autre ?',
+  'Ta vitesse de nage (sans obstacle) est-elle proche de ta vitesse de sauveteur ? Est-elle régulière d’une longueur à l’autre ?',
   'Quels obstacles ou quelles distances as-tu manqués ? Quelles pénalités as-tu prises ?',
   'Ce que je décide de travailler la prochaine fois :'];
 function rcPilier(n, sid, k, X){
@@ -1330,7 +1334,7 @@ function rcPass(n, s, k){
   return { I, html:`<div class="rc-pass"><h3>Passage ${k + 1} · ${esc(I.p.name)} <small>${I.p.n * 25} m · ${esc(Store.summary(I.p))}</small></h3>
     <p>Temps : <b>${CCF.fmtT(E.raw)}</b>${E.pen.n ? ` + ${E.pen.n} pénalité${E.pen.n > 1 ? 's' : ''} × 5 s = <b>${CCF.fmtT(E.tR)}</b>` : ' · aucune pénalité'}
       ${E.est && E.t150 != null ? ` · ≈ ${CCF.fmtT(E.t150)} sur 150 m` : ''}${sx && E.tDeg ? ` · <b>Degré ${E.tDeg}</b> du temps` : ''}${E.nv ? ` · ⛔ ${esc(CCF.NV[E.nv])}` : ''}</p>
-    ${w ? `<p>Nage seule (hors obstacles) : <b>${fmtV(w)}</b>${tg ? ` · ta vitesse de sauveteur : ${fmtV(tg)}` : ''}</p>` : ''}
+    ${w ? `<p>Vitesse de nage (sans obstacle) : <b>${fmtV(w)}</b>${tg ? ` · ta vitesse de sauveteur : ${fmtV(tg)}` : ''}</p>` : ''}
     ${rcDetail(I.p, I.x)}
     ${rcPilier(n, s.id, k, X)}
     ${sx && E.gap != null ? `<p class="rc-next">🎯 Pour le degré ${E.tDeg + 1} du temps : gagner <b>${fmtN(E.gap, 1)} s</b>${E.est ? ' sur ce parcours' : ` (temps à battre : ${CCF.fmtT(E.next)})`}</p>` : sx && E.tDeg === 4 ? '<p class="rc-next">🏆 Degré 4 du temps atteint</p>' : ''}</div>` };
@@ -1359,11 +1363,15 @@ function printFit(root, title){
     if (pg.scrollHeight <= maxH * 1.4) return;   // un passage : réduit sur une page
     const kids = [...pg.children], head = kids.shift(); let cur = pg, after = pg; pg.innerHTML = ''; pg.appendChild(head);
     kids.forEach(k => { cur.appendChild(k);
-      if (cur.scrollHeight > maxH && cur.children.length > 1 + (cur === pg ? 0 : 0) && !(cur.children.length === 2 && cur !== pg)) {
+      if (cur.scrollHeight > maxH * 1.3 && cur.children.length > 1 + (cur === pg ? 0 : 0) && !(cur.children.length === 2 && cur !== pg)) {
         const np = document.createElement('section'); np.className = 'pr-page rc-page'; const h = head.cloneNode(true); const h1 = h.querySelector('h1'); if (h1) h1.textContent += ' (suite)';
         np.appendChild(h); np.appendChild(k); after.after(np); after = np; cur = np; } });
   });
-  root.querySelectorAll('.pr-page').forEach(pg => { pg.style.zoom = ''; const h = pg.scrollHeight; if (h > maxH) pg.style.zoom = String(Math.max(0.45, Math.floor(maxH / h * 100) / 100)); });
+  /* réduction pour tenir sur la page, en élargissant d'autant la fiche : elle garde toute la largeur de la feuille */
+  root.querySelectorAll('.pr-page').forEach(pg => { pg.style.zoom = ''; pg.style.width = ''; let z = 1;
+    for (let k = 0; k < 5; k++) { pg.style.width = (210 / z) + 'mm'; const h = pg.scrollHeight, nz = Math.max(0.45, Math.min(1, Math.floor(maxH / h * 100) / 100)); if (Math.abs(nz - z) < 0.01) { z = nz; break; } z = nz; }
+    pg.style.width = (210 / z) + 'mm'; if (pg.scrollHeight * z > maxH) z = Math.max(0.45, Math.floor(maxH / pg.scrollHeight * 100) / 100);
+    pg.style.width = (210 / z) + 'mm'; pg.style.zoom = z < 1 ? String(z) : ''; });
   root.style.cssText = '';
   const t0 = document.title; if (title) document.title = title;   // nom proposé pour le fichier PDF
   document.body.classList.add('sv-printing');

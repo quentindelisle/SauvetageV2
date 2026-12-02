@@ -413,3 +413,7 @@ body.has-navbl main{padding-bottom:84px}
 .tk-plus{margin:4px 0}
 .tk-obt{align-items:center}
 .sv-pcard .sv-rm{margin-top:8px;align-self:flex-start}
+#sv-print .pr-page{padding:10mm 9mm}
+#sv-print .rc-det th small{font-weight:400}
+#sv-print .rc-def{font-size:8.5pt;color:#555;margin:2px 0 4px}
+#sv-print .rc-det td:nth-child(5),#sv-print .rc-det td:nth-child(6){white-space:nowrap}
