@@ -21,13 +21,15 @@ const FAM = {
   vitesse:    { n:'Vitesse',                 ico:'⚡', c:'#C2185B' },
   endurance:  { n:'Endurance / allure',      ico:'⏱️', c:'#5B6478' },
 };
-const NAGES = { crawl:'Crawl', brasse:'Brasse', dos:'Dos crawlé', approche:'Nage d’approche (tête hors de l’eau)', libre:'Nage au choix', rattrape:'Crawl rattrapé', cote:'Battements sur le côté' };
+const NAGES = { nd:'Non définie', crawl:'Crawl', brasse:'Brasse', dos:'Dos crawlé', papillon:'Papillon', apnee:'Apnée', approche:'Nage d’approche (tête hors de l’eau)', libre:'Nage au choix', rattrape:'Crawl rattrapé', cote:'Battements sur le côté' };
 const PARTS = { complet:'Nage complète', jambes:'Jambes seules', bras:'Bras seuls' };
-const MAT = { planche:'Planche', pullbuoy:'Pull-buoy', palmes:'Palmes', tuba:'Tuba frontal', plaquettes:'Plaquettes', frite:'Frite', anneaux:'Anneaux / objets lestés', cerceaux:'Cerceaux lestés' };
-const MAINS = { ouverte:'Mains ouvertes', poing:'Poings fermés', contraste:'Poings fermés puis mains ouvertes' };
+const MAT = { planche:'Planche', pullbuoy:'Pull Boy', palmes:'Palmes', plaquettes:'Plaquettes', frite:'Frite', anneaux:'Anneaux / objets lestés', cerceaux:'Cerceaux lestés' };
+const MAINS = { ouverte:'Mains ouvertes', poing:'Poings fermés', contraste:'Poings fermés puis mains ouvertes', doigt:'Un doigt tendu', ecartes:'Doigts écartés', serres:'Doigts serrés' };
+const OBST = { cerceau:'Cerceau', anneau:'Anneau lesté', tapis:'Tapis', mannequin:'Mannequin' };
+const DISTS = [25, 50, 75, 100, 125, 150, 200, 400];
 const RESP = { 0:'Respiration libre', 2:'Respirer tous les 2 coups de bras', 3:'Respirer tous les 3 coups de bras', 4:'Respirer tous les 4 coups de bras', 23:'Alterner 2 et 3 temps (une longueur chacun)', 234:'2 puis 3 puis 4 temps (une longueur chacun)' };
 const JAMBES = { '':'—', crawl:'Battements crawl', brasse:'Jambes brasse', dauphin:'Ondulations', retro:'Rétropédalage' };
-const MESURE = { aucune:'Rien à saisir', temps:'Temps de chaque répétition', coups:'Coups de bras par répétition', tc:'Temps + coups de bras' };
+const MESURE = { aucune:'Rien à saisir', temps:'Temps de chaque longueur', coups:'Coups de bras par longueur', tc:'Temps + coups de bras par longueur' };
 
 /* ---------- séries ---------- */
 const clampI = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v || 0)));
@@ -68,31 +70,32 @@ function serieTxt(b){
   return (same ? `${R.length} × ${R[0].d} m` : R.map(x => x.d).join(' – ') + ' m') + ' · ' + rec;
 }
 function varsTxt(b){
-  const v = [NAGES[b.nage] || '', b.part && b.part !== 'complet' ? PARTS[b.part] : '', b.jambes ? JAMBES[b.jambes] : '', (b.mat || []).map(m => MAT[m] || m).join(', '), b.main ? MAINS[b.main] : '',
-    b.resp ? RESP[b.resp] : '', b.coulee ? `coulée ventrale ${b.coulee} m à chaque départ / virage` : '', b.canard ? `${b.canard} plongeon${b.canard > 1 ? 's' : ''} canard par longueur` : ''];
+  const v = [b.nage !== 'nd' ? NAGES[b.nage] || '' : '', b.part && b.part !== 'complet' ? PARTS[b.part] : '', b.jambes ? JAMBES[b.jambes] : '', (b.mat || []).map(m => MAT[m] || m).join(', '), b.main ? MAINS[b.main] : '',
+    b.resp ? RESP[b.resp] : '', b.coulee ? `coulée ventrale ${b.coulee} m à chaque départ / virage` : '', b.ob ? `${b.ob} obstacle${b.ob > 1 ? 's' : ''} / longueur${(b.obt || []).length ? ' (' + b.obt.map(k => OBST[k] || k).join(', ') + ')' : ''}` : b.canard ? `${b.canard} plongeon${b.canard > 1 ? 's' : ''} canard par longueur` : ''];
   return v.filter(Boolean);
 }
 
 /* ---------- le travail écrit en toutes lettres (fiche élève imprimable) ---------- */
-const MAT_TXT = { planche:'avec une planche', pullbuoy:'avec un pull-buoy', palmes:'avec des palmes', tuba:'avec un tuba frontal', plaquettes:'avec des plaquettes', frite:'avec une frite', anneaux:'avec des anneaux lestés', cerceaux:'avec des cerceaux lestés' };
-const NAGE_TXT = { crawl:'crawl', brasse:'brasse', dos:'dos crawlé', approche:'nage d’approche (tête hors de l’eau)', libre:'nage au choix', rattrape:'crawl rattrapé', cote:'battements sur le côté' };
+const MAT_TXT = { planche:'avec une planche', pullbuoy:'avec un pull boy', palmes:'avec des palmes', tuba:'avec un tuba frontal', plaquettes:'avec des plaquettes', frite:'avec une frite', anneaux:'avec des anneaux lestés', cerceaux:'avec des cerceaux lestés' };
+const NAGE_TXT = { nd:'nage', papillon:'papillon', apnee:'apnée', crawl:'crawl', brasse:'brasse', dos:'dos crawlé', approche:'nage d’approche (tête hors de l’eau)', libre:'nage au choix', rattrape:'crawl rattrapé', cote:'battements sur le côté' };
 const JAMBES_TXT = { crawl:'Battements de jambes', brasse:'Jambes de brasse', dauphin:'Ondulations', retro:'Rétropédalage' };
-const MAINS_TXT = { ouverte:'mains ouvertes', poing:'poings fermés', contraste:'poings fermés puis mains ouvertes' };
+const MAINS_TXT = { ouverte:'mains ouvertes', poing:'poings fermés', contraste:'poings fermés puis mains ouvertes', doigt:'un doigt tendu', ecartes:'doigts écartés', serres:'doigts serrés' };
 const RESP_TXT = { 2:'respirer tous les 2 mouvements', 3:'respirer tous les 3 mouvements', 4:'respirer tous les 4 mouvements', 23:'respirer tous les 2 puis 3 mouvements', 234:'respirer tous les 2, 3 puis 4 mouvements' };
-function actionTxt(b){
+function actionTxt(b, lm){
   let a;
   if (b.part === 'jambes') a = (JAMBES_TXT[b.jambes] || 'Battements de jambes') + (b.nage === 'dos' ? ' sur le dos' : b.nage === 'cote' ? ' sur le côté' : '');
   else if (b.part === 'bras') a = 'Bras seuls ' + (b.nage === 'brasse' ? 'de brasse' : b.nage === 'dos' ? 'de dos' : 'de crawl');
   else { const t = NAGE_TXT[b.nage] || 'crawl'; a = t.charAt(0).toUpperCase() + t.slice(1); if (b.jambes && b.nage !== 'cote') a += ' (' + (JAMBES_TXT[b.jambes] || '').toLowerCase() + ')'; }
-  const mat = (b.mat || []).map(m => MAT_TXT[m]).filter(Boolean);
+  const mat = (lm || b.mat || []).map(m => MAT_TXT[m]).filter(Boolean);
   return [a, mat.length ? mat.join(' et ') : '', b.main ? MAINS_TXT[b.main] : ''].filter(Boolean).join(' ');
 }
 /* consignes communes du bloc (respiration, coulée, canards) */
-const blocQ = b => [b.resp ? RESP_TXT[b.resp] : '', b.coulee ? `coulée ventrale de ${b.coulee} m à chaque départ et virage` : '', b.canard ? `${b.canard} plongeon${b.canard > 1 ? 's' : ''} canard par longueur` : ''].filter(Boolean);
+const blocQ = b => [b.resp ? RESP_TXT[b.resp] : '', b.coulee ? `coulée ventrale de ${b.coulee} m à chaque départ et virage` : '', b.ob ? `${b.ob} obstacle${b.ob > 1 ? 's' : ''} par longueur${(b.obt || []).length ? ' : ' + b.obt.map(k => (OBST[k] || k).toLowerCase()).join(', ') : ''}` : b.canard ? `${b.canard} plongeon${b.canard > 1 ? 's' : ''} canard par longueur` : ''].filter(Boolean);
 /* une répétition en toutes lettres : « 25 m Battements de jambes avec une planche — Battements souples » */
 function repTxt(b, x){
   const head = x.sec ? `${allureTxt(x.sec)} de` : `${x.d} m`;
-  return `${head} ${x.sec ? actionTxt(b).charAt(0).toLowerCase() + actionTxt(b).slice(1) : actionTxt(b)}${x.q ? ' — ' + x.q : ''}`;
+  const a = actionTxt(b, x.m);
+  return `${head} ${x.sec ? a.charAt(0).toLowerCase() + a.slice(1) : a}${x.q ? ' — ' + x.q : ''}`;
 }
 const recTxt = (b, x, last) => b.cyc ? `départ toutes les ${allureTxt(b.cyc)}` : last ? '' : x.r ? `récupération ${x.r} s` : 'enchaîner';
 /* qualificatifs proposés pour une longueur */
@@ -100,14 +103,16 @@ const QUALIFS = ['Se concentrer sur l’entrée de la main dans l’eau', 'Respi
 
 /* ---------- normalisation, échange compact ---------- */
 const uid = () => 'K' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function newBloc(o = {}){ return Object.assign({ titre:'', nage:'crawl', part:'complet', jambes:'', mat:[], main:'', resp:0, coulee:0, canard:0, reps:fract(4, 25, 20), cyc:0, mesure:'temps', note:'' }, o); }
+function newBloc(o = {}){ return Object.assign({ titre:'', nage:'crawl', part:'complet', jambes:'', mat:[], main:'', resp:0, coulee:0, canard:0, ob:0, obt:[], reps:fract(4, 25, 20), cyc:0, mesure:'temps', note:'' }, o); }
 function normalize(s){
   s = JSON.parse(JSON.stringify(s || {}));
   s.id = s.id || uid(); s.name = String(s.name || 'Situation technique').slice(0, 80); s.fam = FAM[s.fam] ? s.fam : 'amplitude';
   s.but = s.but || ''; s.cons = s.cons || ''; s.crit = s.crit || ''; s.secu = s.secu || ''; s.pb = Array.isArray(s.pb) ? s.pb : [];
   s.blocs = (Array.isArray(s.blocs) && s.blocs.length ? s.blocs : [newBloc()]).map(b => { b = newBloc(b);
-    b.reps = (b.reps || []).filter(x => x && (x.d > 0 || x.sec > 0)).slice(0, 40).map(x => ({ d:clampI(x.d, 0, 1500), r:clampI(x.r, 0, 600), ...(x.sec ? { sec:clampI(x.sec, 10, 3600) } : {}), ...(x.q ? { q:String(x.q).slice(0, 120) } : {}) }));
-    if (!b.reps.length) b.reps = fract(4, 25, 20); b.mat = (b.mat || []).filter(m => MAT[m]); return b; });
+    const bm = (b.mat || []).filter(m => MAT[m]);   // ancien matériel du bloc → matériel de chaque longueur
+    b.reps = (b.reps || []).filter(x => x && (x.d > 0 || x.sec > 0)).slice(0, 40).map(x => { const m = (Array.isArray(x.m) ? x.m : bm).filter(k => MAT[k]);
+      return { d:clampI(x.d, 0, 1500), r:clampI(x.r, 0, 600), ...(x.sec ? { sec:clampI(x.sec, 10, 3600) } : {}), ...(x.q ? { q:String(x.q).slice(0, 120) } : {}), ...(m.length ? { m } : {}) }; });
+    if (!b.reps.length) b.reps = fract(4, 25, 20); b.mat = []; b.ob = clampI(b.ob, 0, 6); b.obt = (b.obt || []).filter(k => OBST[k]); if (!NAGES[b.nage]) b.nage = 'nd'; return b; });
   return s;
 }
 const pack = s => JSON.parse(JSON.stringify(s));        // déjà compact (quelques centaines d'octets)
@@ -220,6 +225,6 @@ const TEMPLATES = [
 ];
 const template = id => TEMPLATES.find(t => t.id === id) || null;
 
-return { actionTxt, blocQ, repTxt, recTxt, QUALIFS, FAM, NAGES, PARTS, MAT, MAINS, RESP, JAMBES, MESURE, fract, pyramide, echelle, duree, distOf, dureeOf, totals, indice, distParCoup, frequence, allureTxt, serieTxt, varsTxt,
+return { actionTxt, blocQ, repTxt, recTxt, QUALIFS, FAM, NAGES, PARTS, MAT, MAINS, OBST, DISTS, RESP, JAMBES, MESURE, fract, pyramide, echelle, duree, distOf, dureeOf, totals, indice, distParCoup, frequence, allureTxt, serieTxt, varsTxt,
   newBloc, normalize, pack, uid, TEMPLATES, template };
 })();

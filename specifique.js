@@ -92,7 +92,7 @@ function frNageur(n, sid){
   const f = avg(done.map(j => rawVal(n, sid, fR, j) || 0)), pen = f === 0 ? 0 : f <= 1 ? 1 : 2;
   const fTxt = f === 0 ? 'aucun obstacle raté' : `${fmtN(f, 1)} obstacle(s) raté(s) par passage`;
   const vs = vals(done.map(j => rawVal(n, sid, fV, j))), t = targetOf(sid, fV);
-  if (t == null || !vs.length) return { lv:null, why:`${done.length} passage(s) · ${fTxt} · sans vitesse de sauveteur (Test S1)` };
+  if (t == null || !vs.length) return { lv:null, why:`${done.length} passage(s) · ${fTxt} · sans vitesse de sauveteur` };
   const e = avg(vs.map(v => Math.abs(v / t - 1)));
   return { lv:Math.max(1, FR_SPEED(e) - pen), why:`${done.length} passage(s) · écart à la vitesse de sauveteur ${Math.round(e * 100)} % · ${fTxt}` };
 }
@@ -1246,20 +1246,19 @@ function tkRepsTable(b, big){
   const R = b.reps || [], Q = TECH.blocQ(b);
   return `${Q.length || b.note ? `<div class="tk-bq">${[...Q, b.note].filter(Boolean).map(q => `<span>👉 ${esc(q.charAt(0).toUpperCase() + q.slice(1))}</span>`).join('')}</div>` : ''}
     <table class="tbl tk-reps ${big ? 'big' : ''}"><thead><tr><th>#</th><th>Travail</th><th>${b.cyc ? 'Départ' : 'Récupération'}</th></tr></thead><tbody>
-    ${R.map((x, i) => `<tr><td>${i + 1}</td><td class="tk-wrap"><b>${esc(TECH.repTxt(b, x).split(' — ')[0])}</b>${x.q ? `<div class="tk-q">${esc(x.q)}</div>` : ''}</td><td>${esc(TECH.recTxt(b, x, i === R.length - 1)) || 'fin'}</td></tr>`).join('')}</tbody></table>`;
+    ${R.map((x, i) => `<tr><td>${i + 1}</td><td class="tk-wrap"><b>${esc(TECH.repTxt(b, x).split(' — ')[0])}</b>${x.q ? `<div class="tk-q">Critère : ${esc(x.q)}</div>` : ''}</td><td>${esc(TECH.recTxt(b, x, i === R.length - 1)) || 'fin'}</td></tr>`).join('')}</tbody></table>`;
 }
 /* ---------- impression / PDF : fiche élève prête à l'emploi ---------- */
 function tkPrintHTML(t, ctx, sec){
   const F = TECH.FAM[t.fam] || {};
   return `<${sec ? 'div class="pr-sec"' : 'section class="pr-page"'}><header class="pr-h"><div><div class="pr-fam">${F.ico || ''} ${esc(F.n || '')}</div><h1>${esc(t.name)}</h1>${t.but ? `<p class="pr-but">🎯 ${esc(t.but)}</p>` : ''}</div>
       <div class="pr-id">${esc(ctx)}</div></header>
-    ${t.cons ? `<div class="pr-box"><b>Consignes</b><ul>${t.cons.split('\n').filter(Boolean).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}
     ${(t.blocs || []).map((b, i) => { const R = b.reps, Q = [...TECH.blocQ(b), b.note].filter(Boolean);
-      return `<div class="pr-bloc"><h2>${t.blocs.length > 1 ? `${i + 1}. ` : ''}${esc(b.titre || 'Série')} <small>${TECH.distOf(b) ? TECH.distOf(b) + ' m' : ''}${b.cyc ? ' · départ toutes les ' + TECH.allureTxt(b.cyc) : ''}</small></h2>
+      return `<div class="pr-bloc"><h2>${t.blocs.length > 1 ? `${i + 1}. ` : ''}${esc(b.titre || 'Bloc')} <small>${TECH.distOf(b) ? TECH.distOf(b) + ' m' : ''}${b.cyc ? ' · départ toutes les ' + TECH.allureTxt(b.cyc) : ''}</small></h2>
         ${Q.length ? `<p class="pr-q">👉 ${Q.map(q => esc(q.charAt(0).toUpperCase() + q.slice(1))).join(' · ')}</p>` : ''}
         <table class="pr-t"><thead><tr><th>✓</th><th>#</th><th>Travail</th><th>${b.cyc ? 'Départ' : 'Récup.'}</th></tr></thead><tbody>
-        ${R.map((x, j) => `<tr><td class="pr-ck">☐</td><td>${j + 1}</td><td class="pr-w"><b>${esc(TECH.repTxt(b, x).split(' — ')[0])}</b>${x.q ? `<div>${esc(x.q)}</div>` : ''}</td><td class="pr-r">${esc(TECH.recTxt(b, x, j === R.length - 1)) || '—'}</td></tr>`).join('')}</tbody></table></div>`; }).join('')}
-    ${t.crit ? `<div class="pr-box ok"><b>✅ Je réussis si…</b> ${esc(t.crit)}</div>` : ''}${t.secu ? `<div class="pr-box warn"><b>⚠️ Sécurité</b> ${esc(t.secu)}</div>` : ''}
+        ${R.map((x, j) => `<tr><td class="pr-ck">☐</td><td>${j + 1}</td><td class="pr-w"><b>${esc(TECH.repTxt(b, x).split(' — ')[0])}</b>${x.q ? `<div>Critère : ${esc(x.q)}</div>` : ''}</td><td class="pr-r">${esc(TECH.recTxt(b, x, j === R.length - 1)) || '—'}</td></tr>`).join('')}</tbody></table></div>`; }).join('')}
+    ${t.crit ? `<div class="pr-box ok"><b>✅ Je réussis si…</b> ${esc(t.crit)}</div>` : ''}
     ${sec ? '' : `<footer class="pr-f">${esc(CFG.name)} · ${esc(TECH.totals(t, ALLURE()).d)} m · ${esc(CFG.author)} · N'EPS</footer>`}</${sec ? 'div' : 'section'}>`;
 }
 function tkPrint(list, ctx, onePage){
@@ -1393,12 +1392,10 @@ profFin = function(){ return recapCard(curLesson()) + _profFin(); };
 function tkFicheHTML(t, opts = {}){
   const F = TECH.FAM[t.fam] || {};
   return `<div class="card tk-fiche" style="--fc:${F.c || '#0062C4'}"><div class="tk-fh"><span class="tk-fam">${F.ico || ''} ${esc(F.n || '')}</span><h2>${esc(t.name)}</h2>${t.but ? `<p class="tk-but">🎯 ${esc(t.but)}</p>` : ''}</div>
-    ${t.cons ? `<div class="tk-sec"><b>Consignes</b><ul>${t.cons.split('\n').filter(Boolean).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}
-    ${(t.blocs || []).map((b, i) => `<div class="tk-bloc"><div class="tk-bh"><b>${t.blocs.length > 1 ? `Bloc ${i + 1}${b.titre ? ' · ' + esc(b.titre) : ''}` : esc(b.titre || 'Série')}</b><span class="muted">${esc(TECH.serieTxt(b))} · ${TECH.distOf(b) ? TECH.distOf(b) + ' m' : ''}</span></div>
+    ${(t.blocs || []).map((b, i) => `<div class="tk-bloc"><div class="tk-bh"><b>${t.blocs.length > 1 ? `Bloc ${i + 1}${b.titre ? ' · ' + esc(b.titre) : ''}` : esc(b.titre || 'Bloc')}</b><span class="muted">${esc(TECH.serieTxt(b))} · ${TECH.distOf(b) ? TECH.distOf(b) + ' m' : ''}</span></div>
       <div class="sv-pc-v">${tkVarsHTML(b)}${b.mesure !== 'aucune' ? `<span class="pill strong">✍️ ${esc(TECH.MESURE[b.mesure])}</span>` : ''}</div>
       ${tkRepsTable(b, opts.big)}${opts.timer ? `<button class="btn green" data-action="tkTimer" data-id="${esc(t.id)}" data-b="${i}">⏱️ Minuteur de séries${t.blocs.length > 1 ? ' · bloc ' + (i + 1) : ''}</button>` : ''}</div>`).join('')}
     ${t.crit ? `<div class="tk-sec ok"><b>✅ Critère de réussite</b> ${esc(t.crit)}</div>` : ''}
-    ${t.secu ? `<div class="tk-sec warn"><b>⚠️ Sécurité</b> ${esc(t.secu)}</div>` : ''}
     <div class="muted small">Volume : ${tkTot(t)} <small>(estimation à ${ALLURE()} s / 25 m)</small></div></div>`;
 }
 
@@ -1430,16 +1427,15 @@ function profSvTech(){
   const n = curLesson(), x = LP(n), R = S.tkr?.[n] || {};
   const res = Object.entries(R).flatMap(([sid, L]) => L.map(r => ({ sid, r })));
   return `<div class="card"><div class="btn-row spread"><div><b>🏊 Travail technique · leçon ${n}</b><div class="muted small">Envoyé aux tablettes avec le QR de la leçon : fiche à lire, minuteur de séries pour le groupe, saisie si vous l'activez.</div></div>
-      <span class="btn-row">${x.tk.length ? '<button class="btn small" data-action="tkPrintL" data-i="">🖨 Tout imprimer / PDF</button>' : ''}<button class="btn small" data-action="tkAdd">＋ Ajouter</button><button class="btn small primary" data-action="tkNewL">＋ Créer pour cette leçon</button></span></div></div>
-    ${x.tk.length ? x.tk.map((t, i) => `<div class="tk-lrow">${tkFicheHTML(t)}<div class="btn-row tk-lctl"><b>Groupes :</b><button class="chip ${!(t.grp || []).length ? 'on' : ''}" data-action="tkGrp" data-i="${i}" data-g="">Tous</button>
-      ${nbGroups() > 1 ? Array.from({ length:nbGroups() }, (_, g) => `<button class="chip ${(t.grp || []).includes(g) ? 'on' : ''}" data-action="tkGrp" data-i="${i}" data-g="${g}"><span class="dot" style="background:${groupColor(g).c}"></span>${groupColor(g).n}</button>`).join('') : ''}
+      <span class="btn-row">${x.tk.length ? '<button class="btn small" data-action="tkPrintL" data-i="">🖨 Tout imprimer / PDF</button>' : ''}<button class="btn small" data-action="tkAdd">＋ Choisir dans la banque</button><button class="btn small primary" data-action="tkNewL">＋ Créer pour cette leçon</button></span></div></div>
+    ${x.tk.length ? x.tk.map((t, i) => `<div class="tk-lrow">${tkFicheHTML(t)}<div class="btn-row tk-lctl"><button class="btn small primary" data-action="tkEditL" data-i="${i}">✎ Modifier</button>
       <button class="btn small ${t.sai ? 'green' : ''}" data-action="tkSai" data-i="${i}">${t.sai ? '✍️ Saisie des élèves : oui' : '✍️ Saisie : non (lecture seule)'}</button>
-      <button class="btn small" data-action="tkProj" data-i="${i}">📺 Projeter</button><button class="btn small" data-action="tkPrintL" data-i="${i}">🖨 PDF</button><button class="btn small" data-action="tkEditL" data-i="${i}">✎</button>${i ? `<button class="btn small ghost" data-action="tkUp" data-i="${i}">⬆</button>` : ''}<button class="btn small ghost" data-action="tkRm" data-i="${i}">✕ Retirer</button></div></div>`).join('')
+      <button class="btn small" data-action="tkProj" data-i="${i}">📺 Projeter</button><button class="btn small" data-action="tkPrintL" data-i="${i}">📄 PDF</button>${i ? `<button class="btn small ghost" data-action="tkUp" data-i="${i}">⬆</button>` : ''}<button class="btn small ghost" data-action="tkRm" data-i="${i}">✕ Retirer</button></div></div>`).join('')
       : '<div class="card muted center">Aucune situation technique dans cette leçon. ＋ Ajouter : vos situations ou la banque d\'idées.</div>'}
     ${res.length ? `<div class="card scroll-x"><h3>✍️ Saisies reçues</h3><table class="tbl"><thead><tr><th>Élève</th><th>Situation</th><th>Répétitions (temps · coups de bras)</th><th>Total</th><th>Indice moyen</th></tr></thead><tbody>
       ${res.sort((a, b) => nameOf(a.sid).localeCompare(nameOf(b.sid), 'fr')).map(({ sid, r }) => { const T = r.reps.filter(q => q[1] != null), tot = T.reduce((s, q) => s + q[1] / 10, 0), ix = vals(r.reps.map(q => TECH.indice(q[0], q[1] != null ? q[1] / 10 : null, q[2])));
         return `<tr><td class="nm">${band(sid)}${esc(nameOf(sid))}</td><td>${esc(r.nm || '')}${r.b ? ' · bloc ' + (r.b + 1) : ''}</td><td class="tk-wrap">${r.reps.map(q => `${q[0] ? q[0] + ' m' : ''} ${q[1] != null ? fmtS(q[1] / 10) : '—'}${q[2] != null ? ' · ' + q[2] + ' c.' : ''}`).join(' | ')}</td><td>${T.length ? fmtS(tot) : '—'}</td><td>${ix.length ? fmtN(avg(ix), 1) : '—'}</td></tr>`; }).join('')}</tbody></table>
-      <p class="muted small">Indice de nage = temps (s) + coups de bras, ramené à 25 m : plus il est petit, plus la nage est efficace.</p></div>` : ''}` + flowNext('svAuto', '🧭 Suivant : temps d\'autonomie');
+      <p class="muted small">Indice de nage = temps (s) + coups de bras, ramené à 25 m : plus il est petit, plus la nage est efficace.</p></div>` : ''}`;
 }
 
 /* ---------- éditeur de situation technique (enseignant, ou élève pour sa situation de travail) ---------- */
@@ -1456,20 +1452,35 @@ function genHTML(i){
       : num('sec', 'Durée (s)', 10, 3600, 10)}
       <button class="btn small primary" data-action="tkGen" data-i="${i}">↻ Calculer la série</button></div></div>`;
 }
+/* enregistrement automatique dans la leçon (pas de bouton « Enregistrer » : on est dans la page de la leçon) */
+function tkAutoSave(){
+  const o = TKE; if (!o || !o.lesson || o.sit) return;
+  const L = LP(o.lesson).tk, t = TECH.normalize(o.d);
+  if (o.li != null && L[o.li]) L[o.li] = Object.assign(t, { grp:L[o.li].grp, sai:L[o.li].sai, src:L[o.li].src });
+  else { t.sai = t.blocs.some(b => b.mesure !== 'aucune'); L.push(t); o.li = L.length - 1; }
+  o.d.id = t.id; save();
+}
+function tkLineHTML(b, i, x, j){
+  const dl = TECH.DISTS.includes(x.d) ? TECH.DISTS : [...TECH.DISTS, x.d].sort((a, c) => a - c), lm = x.m || [];
+  return `<div class="tk-line"><span class="tk-ln">${j + 1}</span>
+    ${x.sec ? `<label class="tk-num"><small>Durée (s)</small><input type="number" min="10" max="3600" step="10" data-rep="sec" data-i="${i}" data-j="${j}" value="${x.sec}"></label>`
+      : `<label class="tk-num"><small>Distance</small><select data-rep="d" data-i="${i}" data-j="${j}">${dl.map(d => `<option value="${d}" ${d === x.d ? 'selected' : ''}>${d} m</option>`).join('')}</select></label>`}
+    <div class="tk-lmat"><small>Matériel</small><span>${Object.entries(TECH.MAT).map(([k, l]) => `<button class="chip mini ${lm.includes(k) ? 'on' : ''}" data-action="tkLM" data-i="${i}" data-j="${j}" data-m="${k}">${esc(l)}</button>`).join('')}</span></div>
+    <label class="tk-lq"><small>Critère</small><input list="tk-qs" maxlength="120" data-rep="q" data-i="${i}" data-j="${j}" value="${esc(x.q || '')}" placeholder="ex. Regard vers le fond, coude haut…"></label>
+    <label class="tk-num"><small>Récup. (s)</small><input type="number" min="0" max="600" step="5" data-rep="r" data-i="${i}" data-j="${j}" value="${x.r}"></label>
+    <button class="lnk tk-lrm" data-action="tkRepRm" data-i="${i}" data-j="${j}" title="Supprimer la ligne">✕</button></div>`;
+}
 function viewTkEd(){
   if (!TKE) { UI.view = isProf() ? 'prof' : 'home'; return render(); }
-  const d = TKE.d, stu = !!TKE.sit, T = TECH.totals(d, ALLURE());
-  setTop('🏊 ' + (d.name || 'Situation technique'), stu ? 'J’adapte ma série' : 'Situation de travail technique', `<button class="btn small" data-action="tkCancel">✕ Annuler</button>`);
-  $('#main').innerHTML = `<div class="sv-ed tk-ed"><div class="sv-col">
+  const d = TKE.d, stu = !!TKE.sit, auto = !!TKE.lesson && !stu, T = TECH.totals(d, ALLURE());
+  setTop('🏊 ' + (d.name || 'Situation technique'), stu ? 'J’adapte ma série' : auto ? `Leçon ${TKE.lesson} · enregistrement automatique` : 'Situation de travail technique',
+    auto ? `<button class="btn small" data-action="tkCancel">← Travail technique</button>` : `<button class="btn small" data-action="tkCancel">✕ Annuler</button>`);
+  $('#main').innerHTML = `<div class="tk-ed1">
     <div class="card"><label class="sv-lbl">Nom<input id="tk-name" maxlength="80" value="${esc(d.name)}" style="width:100%"></label>
       ${stu ? '' : `<div class="sv-eyebrow" style="margin-top:8px">Famille</div><div class="sv-chips">${Object.entries(TECH.FAM).map(([k, F]) => `<button class="chip ${d.fam === k ? 'on' : ''}" data-action="tkFam" data-f="${k}">${F.ico} ${esc(F.n)}</button>`).join('')}</div>`}
       <label class="sv-lbl">But<input id="tk-but" maxlength="160" value="${esc(d.but)}" style="width:100%"></label>
-      <label class="sv-lbl">Consignes (une par ligne)<textarea id="tk-cons" rows="4" style="width:100%">${esc(d.cons)}</textarea></label>
-      <label class="sv-lbl">Critère de réussite<input id="tk-crit" maxlength="200" value="${esc(d.crit)}" style="width:100%"></label>
-      ${stu ? '' : `<label class="sv-lbl">Sécurité (facultatif)<input id="tk-secu" maxlength="200" value="${esc(d.secu)}" style="width:100%"></label>`}</div>
-    <div class="card tk-tot"><b>Total : ${T.d} m · ${T.reps} répétition(s) · ≈ ${TECH.allureTxt(T.t)}</b><small class="muted">estimation à ${ALLURE()} s / 25 m${stu ? '' : ' (réglable dans Situations techniques)'}</small></div>
-    <div class="btn-row"><button class="btn green sv-big" data-action="tkSave">✓ Enregistrer${TKE.lesson ? ' dans la leçon ' + TKE.lesson : ''}</button></div></div>
-    <div class="sv-col">${d.blocs.map((b, i) => `<div class="card tk-bloc-ed"><div class="btn-row spread"><b>Bloc ${i + 1}</b>${d.blocs.length > 1 ? `<button class="btn small ghost" data-action="tkBlocRm" data-i="${i}">🗑</button>` : ''}</div>
+      <label class="sv-lbl">Critère de réussite<input id="tk-crit" maxlength="200" value="${esc(d.crit)}" style="width:100%"></label></div>
+    ${d.blocs.map((b, i) => `<div class="card tk-bloc-ed"><div class="btn-row spread"><b>Bloc ${i + 1}</b>${d.blocs.length > 1 ? `<button class="btn small ghost" data-action="tkBlocRm" data-i="${i}">🗑 Supprimer le bloc</button>` : ''}</div>
       <label class="sv-lbl">Titre du bloc<input data-bk="titre" data-i="${i}" maxlength="60" value="${esc(b.titre)}" placeholder="ex. Échauffement, Corps de séance…" style="width:100%"></label>
       <div class="tk-sel"><label><small>Nage</small><select data-bk="nage" data-i="${i}">${opt(TECH.NAGES, b.nage)}</select></label>
         <label><small>Partie</small><select data-bk="part" data-i="${i}">${opt(TECH.PARTS, b.part)}</select></label>
@@ -1477,25 +1488,25 @@ function viewTkEd(){
         <label><small>Mains</small><select data-bk="main" data-i="${i}">${opt({ '':'—', ...TECH.MAINS }, b.main)}</select></label>
         <label><small>Respiration</small><select data-bk="resp" data-i="${i}">${opt(TECH.RESP, b.resp)}</select></label>
         <label><small>Coulée ventrale (m)</small><input type="number" min="0" max="15" data-bk="coulee" data-i="${i}" value="${b.coulee}"></label>
-        <label><small>Canards / longueur</small><input type="number" min="0" max="6" data-bk="canard" data-i="${i}" value="${b.canard}"></label>
+        <label><small>Obstacles / longueur</small><input type="number" min="0" max="6" data-bk="ob" data-i="${i}" value="${b.ob || 0}"></label>
         <label><small>À saisir</small><select data-bk="mesure" data-i="${i}">${opt(TECH.MESURE, b.mesure)}</select></label></div>
-      <div class="sv-eyebrow">Matériel</div><div class="sv-chips">${Object.entries(TECH.MAT).map(([k, l]) => `<button class="chip ${b.mat.includes(k) ? 'on' : ''}" data-action="tkMat" data-i="${i}" data-m="${k}">${b.mat.includes(k) ? '☑' : '☐'} ${esc(l)}</button>`).join('')}</div>
+      ${b.ob ? `<div class="sv-chips tk-obt"><small>Obstacles :</small>${Object.entries(TECH.OBST).map(([k, l]) => `<button class="chip ${(b.obt || []).includes(k) ? 'on' : ''}" data-action="tkObt" data-i="${i}" data-o="${k}">${(b.obt || []).includes(k) ? '☑' : '☐'} ${esc(l)}</button>`).join('')}</div>` : ''}
       <label class="sv-lbl">Consigne pour tout le bloc (facultatif)<input data-bn="1" data-i="${i}" list="tk-qs" maxlength="160" value="${esc(b.note || '')}" placeholder="ex. Battements souples, regard vers le fond" style="width:100%"></label>
-      <div class="sv-eyebrow">Série</div>${genHTML(i)}
-      <div class="form-row"><span>Récupération</span><span class="btn-row"><button class="chip ${!b.cyc ? 'on' : ''}" data-action="tkCyc" data-i="${i}" data-v="0">Repos après chaque répétition</button><button class="chip ${b.cyc ? 'on' : ''}" data-action="tkCyc" data-i="${i}" data-v="1">Départ au cycle</button>${b.cyc ? `<label class="tk-num"><small>toutes les (s)</small><input type="number" min="15" max="600" step="5" data-bk="cyc" data-i="${i}" value="${b.cyc}"></label>` : ''}</span></div>
-      <div class="tk-reps-ed">${b.reps.map((x, j) => `<span class="tk-rep">${j + 1}. <input type="number" min="0" max="1500" step="5" data-rep="${x.sec ? 'sec' : 'd'}" data-i="${i}" data-j="${j}" value="${x.sec || x.d}"> ${x.sec ? 's' : 'm'}${b.cyc ? '' : ` · <input type="number" min="0" max="600" step="5" data-rep="r" data-i="${i}" data-j="${j}" value="${x.r}"> s`}<input class="tk-qin" list="tk-qs" maxlength="120" data-rep="q" data-i="${i}" data-j="${j}" value="${esc(x.q || '')}" placeholder="Qualificatif (facultatif) : se concentrer sur…"><button class="lnk" data-action="tkRepRm" data-i="${i}" data-j="${j}">✕</button></span>`).join('')}
-        <button class="btn small" data-action="tkRepAdd" data-i="${i}">＋ Répétition</button></div>
-      <div class="muted small">${esc(TECH.serieTxt(b))} · ${TECH.distOf(b)} m</div></div>`).join('')}
-      <div class="card tk-preview"><b>Aperçu de la fiche élève</b>${d.blocs.map(b => tkRepsTable(b)).join('')}</div>
-      <button class="btn" data-action="tkBlocAdd">＋ Ajouter un bloc</button></div></div>
+      <div class="sv-eyebrow">Longueurs du bloc</div>
+      <div class="tk-lines">${b.reps.map((x, j) => tkLineHTML(b, i, x, j)).join('')}</div>
+      <button class="btn small primary tk-plus" data-action="tkRepAdd" data-i="${i}">＋ Ajouter une ligne</button>
+      <div class="muted small">${TECH.distOf(b)} m dans ce bloc</div></div>`).join('')}
+    <button class="btn" data-action="tkBlocAdd">＋ Ajouter un bloc</button>
+    <div class="card tk-tot"><b>Total : ${T.d} m · ${T.reps} ligne(s) · ≈ ${TECH.allureTxt(T.t)}</b><small class="muted">estimation à ${ALLURE()} s / 25 m</small></div>
+    <div class="btn-row">${auto ? '' : `<button class="btn green sv-big" data-action="tkSave">✓ Enregistrer</button>`}${stu ? '' : `<button class="btn primary sv-big" data-action="tkPdfEd">📄 Générer le PDF (une page)</button>`}</div></div>
     <datalist id="tk-qs">${TECH.QUALIFS.map(q => `<option value="${esc(q)}">`).join('')}</datalist>`;
-  const tx = (id, k) => { const el = $('#' + id); if (el) el.oninput = () => { d[k] = el.value; }; };
-  tx('tk-name', 'name'); tx('tk-but', 'but'); tx('tk-cons', 'cons'); tx('tk-crit', 'crit'); tx('tk-secu', 'secu');
-  $$('[data-bk]').forEach(el => el.onchange = () => { const b = d.blocs[+el.dataset.i], k = el.dataset.bk; b[k] = ['coulee', 'canard', 'cyc', 'resp'].includes(k) ? Math.max(0, +el.value || 0) : el.value; rerender(); });
+  const tx = (id, k) => { const el = $('#' + id); if (el) { el.oninput = () => { d[k] = el.value; }; el.onchange = () => { d[k] = el.value; tkAutoSave(); }; } };
+  tx('tk-name', 'name'); tx('tk-but', 'but'); tx('tk-crit', 'crit');
+  $$('[data-bk]').forEach(el => el.onchange = () => { const b = d.blocs[+el.dataset.i], k = el.dataset.bk; b[k] = ['coulee', 'canard', 'cyc', 'resp', 'ob'].includes(k) ? Math.max(0, +el.value || 0) : el.value; rerender(); });
   $$('[data-rep]').forEach(el => el.onchange = () => { const x = d.blocs[+el.dataset.i].reps[+el.dataset.j], k = el.dataset.rep;
     if (k === 'q') { const v = el.value.trim(); if (v) x.q = v.slice(0, 120); else delete x.q; } else x[k] = Math.max(0, +el.value || 0); rerender(); });
   $$('[data-bn]').forEach(el => el.onchange = () => { d.blocs[+el.dataset.i].note = el.value.trim().slice(0, 160); rerender(); });
-  $$('[data-g]').forEach(el => el.onchange = () => { TKE.gen[+el.dataset.i][el.dataset.g] = +el.value || 0; });
+  tkAutoSave();
 }
 
 /* ---------- tablettes : liste et fiche du travail technique ---------- */
@@ -1644,15 +1655,18 @@ Object.assign(ACT, {
     b.reps = g.t === 'pyr' ? TECH.pyramide(g.start, g.step, g.top, !!g.desc, g.r, g.rp) : g.t === 'ech' ? TECH.echelle(g.start, g.step, g.n, !!g.desc, g.r) : g.t === 'dur' ? TECH.duree(g.sec) : TECH.fract(g.n, g.d, g.r);
     if (g.t === 'pyr' && !b.titre) b.titre = 'Pyramide'; rerender(); },
   tkRepRm: d => { const b = TKE.d.blocs[+d.i]; if (b.reps.length > 1) b.reps.splice(+d.j, 1); rerender(); },
-  tkRepAdd: d => { const b = TKE.d.blocs[+d.i], l = b.reps[b.reps.length - 1] || { d:25, r:20 }; b.reps.push({ ...l }); rerender(); },
+  tkRepAdd: d => { const b = TKE.d.blocs[+d.i], l = b.reps[b.reps.length - 1] || { d:25, r:20 }; const c = { d:l.sec ? 25 : (l.d || 25), r:l.r ?? 20 }; if (l.m) c.m = [...l.m]; b.reps.push(c); rerender(); },
   tkBlocAdd: () => { TKE.d.blocs.push(TECH.newBloc()); rerender(); },
   tkBlocRm: d => { TKE.d.blocs.splice(+d.i, 1); rerender(); },
-  tkCancel: () => { const o = TKE; TKE = null; if (o && o.sit) return go('sit', { sitId:o.sit, sitStep:4 }); go('prof', { profTab:o && o.lesson ? 'svTech' : 'tech' }); },
+  tkCancel: () => { tkAutoSave(); const o = TKE; TKE = null; if (o && o.sit) return go('sit', { sitId:o.sit, sitStep:4 }); go('prof', { profTab:'svTech' }); },
+  tkLM: d => { const x = TKE.d.blocs[+d.i].reps[+d.j], m = x.m || []; x.m = m.includes(d.m) ? m.filter(k => k !== d.m) : [...m, d.m]; if (!x.m.length) delete x.m; rerender(); },
+  tkObt: d => { const b = TKE.d.blocs[+d.i], o = b.obt || []; b.obt = o.includes(d.o) ? o.filter(k => k !== d.o) : [...o, d.o]; rerender(); },
+  tkPdfEd: () => { tkAutoSave(); tkPrint([TECH.normalize(TKE.d)], TKE.lesson ? `${className()} · ${lessonLabel(TKE.lesson)}` : className()); },
   tkSave: () => { const o = TKE, t = TECH.normalize(o.d);
     if (o.sit) { const s = sitById(o.sit); if (s) { s.tk = t; s.v = now(); save(); } TKE = null; toast('✓ Série enregistrée'); return go('sit', { sitId:o.sit, sitStep:4 }); }
     if (o.lesson) { const L = LP(o.lesson).tk; if (o.li != null && L[o.li]) L[o.li] = Object.assign(t, { grp:L[o.li].grp, sai:L[o.li].sai, src:L[o.li].src }); else { t.sai = t.blocs.some(b => b.mesure !== 'aucune'); L.push(t); } }
     else { const L = tkLib(), i = L.findIndex(x => x.id === t.id); if (i >= 0) L[i] = t; else L.unshift(t); }
-    save(); TKE = null; toast('✓ Situation enregistrée'); go('prof', { profTab:o.lesson ? 'svTech' : 'tech' }); },
+    save(); TKE = null; toast('✓ Situation enregistrée'); go('prof', { profTab:'svTech' }); },
   tkTimer: d => { const t = LP(curLesson()).tk.find(x => x.id === d.id) || tkFind(d.id); if (!t) return; UI.srCfg = Object.assign(UI.srCfg || { n:4, d:25, r:20, cyc:0, dec:5, sw:[], anon:0 }, { src:t.id + ':' + (+d.b || 0) }); SR.cfg = null; SR.sw = []; SR.run = false; go('tool', { tool:'serie' }); },
   /* minuteur */
   srSrc: d => { UI.srCfg.src = d.v; rerender(); },
@@ -1989,6 +2003,120 @@ Object.assign(ACT, {
     else { const L = LP(curLesson()), i = L.par.findIndex(p => p.id === saved.id); if (i >= 0) { const c = Store.clone(saved); c.builtin = false; L.par[i] = c; save(); } }
     toast('✓ Parcours enregistré'); const b = ED.back; ED = null; go('prof', { profTab:b }); },
 });
+
+/* =====================================================================
+   15. v1.9 — appli allégée, centrée sur le parcours
+   ===================================================================== */
+/* plus de leçon « Test S1 » : chaque leçon est une leçon parcours */
+{ const _LP = LP; LP = function(n){ const x = _LP(n); if (x.kind !== 'parcours') x.kind = 'parcours';
+    if (x.au.on) x.au.on = false;                                   // plus de temps d'autonomie
+    if (x.plan && Array.isArray(x.plan.t) && x.plan.t.length) x.plan.t = [];   // plus de déroulement par groupes
+    return x; }; }
+/* vitesse de sauveteur (cible du fil rouge) sans test : meilleure vitesse de nage seule de la 1re leçon où l'élève a des passages */
+function autoTargets(){
+  if (!S || !S.students) return; const f = fieldById('vit'); if (!f) return; S.targets = S.targets || {}; let ch = false;
+  S.students.forEach(st => { const T = S.targets[st.id] = S.targets[st.id] || {}; if (T.vit != null) return;
+    for (let n = 1; n <= S.settings.nbLessons; n++) { const a = vals(Array.from({ length:tries(n) }, (_, j) => rawVal(n, st.id, f, j))); if (a.length) { T.vit = r10(Math.max(...a), 2); ch = true; break; } } });
+  if (ch) save();
+}
+/* En Amont */
+PSECT.prep.t = 'En Amont';
+PSECT.prep.tabs = ['classe', 'lecons', 'piliers', 'parcours'];
+Object.defineProperty(PSECT.prep, 'sub', { value:'Classe et élèves · nombre de leçons · piliers · bibliothèque de parcours', writable:true });
+PTABS.lecons.n = 'Nombre de leçons'; PTABS.piliers.n = 'Piliers';
+/* Ma leçon : seulement ce qui sert le jour J */
+PSECT.jour.tabs = ['hub', 'svPar', 'svTech', 'appel', 'qr', 'svPdj', 'saisie', 'outils', 'recup', 'fin'];
+PTABS.saisie.n = 'Saisie par l\'enseignant'; if (PTABS.outils) PTABS.outils.n = 'Outils de leçon'; PTABS.fin.n = 'Bilan de leçon'; PTABS.qr.n = 'Envoyer la leçon'; PTABS.hub.n = 'La leçon';
+const _profLecons19 = profLecons;
+profLecons = function(){ return _profLecons19().replace(/<span class="muted">· le jour J, passez plutôt par Mes leçons<\/span>/, ''); };
+const _profMenu19 = profMenu;
+profMenu = function(){ return _profMenu19().replace(/ <span class="muted">· touchez la leçon sur laquelle vous allez<\/span>/, ''); };
+/* en-tête de la leçon : sans la rangée de numéros de leçons ni les boutons de retour (ils sont en bas à gauche) */
+const _sectHeader19 = sectHeader;
+sectHeader = function(sec){
+  if (sec === 'jour') { const n = curLesson(), st = lessonStatus(n), t = UI.profTab;
+    return `<div class="card strong compact lh19"><h2 class="lh-t">🧰 Leçon ${n}/${S.settings.nbLessons}</h2><span class="st st-${st.k}">${st.t}</span></div>${t !== 'hub' ? subTabs(sec) : ''}`; }
+  return _sectHeader19(sec).replace(/<div class="btn-row nav-row">[\s\S]*?<\/div>/, '');
+};
+/* page de la leçon : les outils dans l'ordre */
+profHub = function(){
+  const n = curLesson(), x = LP(n), L = lesson(n), pres = presCount(n), off = S.students.length - pres, got = gotCount(n);
+  const b = (tab, ico, t, sub, cls = '') => `<button class="hub-btn ${cls}" data-action="tab" data-tab="${tab}"><span class="ico">${ico}</span><b>${t}</b><small>${sub}</small></button>`;
+  return `<div class="hub">
+    ${b('svPar', '🗺️', 'Parcours du jour', x.par.length ? x.par.map((p, i) => 'P' + (i + 1) + ' ' + esc(p.name)).join(' · ') : 'à choisir dans la bibliothèque ou à créer', x.par.length ? '' : 'hl')}
+    ${b('svTech', '🏊', 'Travail technique', x.tk.length ? x.tk.map(t => esc(t.name)).join(' · ') : 'à créer ou à choisir dans la banque')}
+    ${b('appel', '✅', 'Faire l\'appel', Object.keys(L.att).length || L.started ? `${pres} présent(s) · ${off} absent(s)/dispensé(s)` : 'à faire avant d\'envoyer la leçon')}
+    ${b('qr', '📲', 'Envoyer la leçon', 'QR à scanner sur les tablettes élèves', 'hl')}
+    ${b('svPdj', '📖', 'Piliers du jour', x.pil.length ? x.pil.map(id => esc(pilier(id)?.n || id)).join(' · ') : 'à choisir')}
+    ${b('saisie', '✍️', 'Saisie par l\'enseignant', 'saisir pour un élève sur cette tablette')}
+    ${tabOK('outils') ? b('outils', '⏱', 'Outils de leçon', Object.keys(TOOLS_ON).map(k => TOOL_DEFS[k] ? TOOL_DEFS[k].n.toLowerCase() : '').filter(Boolean).slice(0, 4).join(' · ')) : ''}
+    ${b('recup', '📥', 'Récupérer les saisies', `${got}/${pres} fiche(s) reçue(s) · scanner les tablettes`, 'hl')}
+    ${b('fin', '🏁', 'Bilan de leçon', L.done ? '✅ terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') : 'récap élèves · fil bleu · terminer la leçon', L.done ? 'okb' : '')}</div>`;
+};
+/* Parcours du jour : choisir dans la bibliothèque, créer, visualiser — rien d'autre */
+function parDuJour19(){
+  const n = curLesson(), x = LP(n), lib = Store.library(), pool = [...lib.user, ...lib.builtins], sel = id => x.par.findIndex(p => p.id === id);
+  return `<div class="card"><div class="btn-row spread"><h3 style="margin:0">🗺️ Parcours de la leçon ${n} <small class="muted">(${x.par.length})</small></h3>
+      <span class="btn-row">${x.par.length ? `<button class="btn primary" data-action="svAnimDay" data-i="0">▶ Visualiser</button>` : ''}<button class="btn primary" data-action="svNewPar">＋ Créer un parcours</button></span></div>
+    ${x.par.length ? `<div class="sv-grid">${x.par.map((p, i) => `<div class="sv-pcard on" style="--pc:${PCOL[i % PCOL.length]}">${thumb(p)}<b><span class="sv-pn">P${i + 1}</span> ${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}</small></div>`).join('')}</div>`
+      : '<p class="muted"><b>Aucun parcours choisi.</b> Touchez ci-dessous un ou plusieurs parcours de la bibliothèque, ou créez-en un.</p>'}</div>
+    <div class="card"><h3 style="margin-top:0">Choisir dans la bibliothèque <small class="muted">· touchez pour ajouter ou retirer</small></h3>
+      <div class="sv-grid">${pool.map(p => { const i = sel(p.id); return `<button class="sv-pcard sv-pick ${i >= 0 ? 'on' : ''}" data-action="svParToggle" data-pid="${esc(p.id)}" style="--pc:${i >= 0 ? PCOL[i % PCOL.length] : '#9AA3B5'}">${thumb(p)}<b>${i >= 0 ? `<span class="sv-pn">P${i + 1}</span> ` : ''}${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}</small></button>`; }).join('')}</div></div>`;
+}
+/* Piliers du jour (enseignant) : choisir les piliers et la consigne transmis aux tablettes */
+function profPdj19(){
+  const n = curLesson(), x = LP(n);
+  return `<div class="card"><h3 style="margin-top:0">📖 Piliers observés dans la leçon ${n}</h3><p class="muted">L'observateur en choisit un à chaque passage. Touchez pour ajouter ou retirer.</p>
+      <div class="sv-chips">${piliers().map(P => `<button class="chip ${x.pil.includes(P.id) ? 'on' : ''}" data-action="svPil" data-id="${P.id}">${esc(P.n)}</button>`).join('')}</div>
+      <div class="form-row"><span>Consigne de la leçon <small class="muted">(transmise aux tablettes)</small></span><button class="btn small" data-action="svObj">${esc(x.obj || '—')} ✎</button></div></div>
+    ${x.pil.map(pilier).filter(Boolean).map(P => pilCardHTML(P, true)).join('')}`;
+}
+/* Fil bleu : niveau de disponibilité donné par l'enseignant (remettre les obstacles, anticiper les besoins du partenaire) */
+const FB_TXT = 'Remet les obstacles en place · anticipe les besoins de son partenaire (matériel, chrono, départ) · disponible pendant que son partenaire nage';
+function frPartenaire(n, sid){
+  const a = frObservateur(n, sid), p = frStore().FO?.[n]?.[sid] || null;
+  if (!a && !p) return null;
+  const la = a && a.lv ? a.lv : null;
+  if (la && p) return { lv:Math.round((la + p) / 2), why:`appli ${la}/4 (${a.why}) · enseignant ${p}/4 (disponibilité) → moyenne` };
+  if (p) return { lv:p, why:`enseignant ${p}/4 (disponibilité) · pas de note appli` };
+  return { lv:la, why:(a.why || '') + ' · disponibilité : à noter par l\'enseignant' };
+}
+window.SAUV.frPartenaire = frPartenaire;
+{ const fo = CFG.filsRouges.find(f => f.id === 'FO');
+  if (fo) Object.assign(fo, { nom:'Fil bleu · Partenaire d\'entraînement', couleur:'#1E5FD8', regle:{ type:'fonction', calcul:(n, sid) => frPartenaire(n, sid) },
+    explication:'Moitié appli : comme observateur, renseigner les 3 critères du pilier sur les passages observés (95 % → très bonne ; 80 % → satisfaisante ; 50 % → fragile). Moitié enseignant : disponibilité pour le partenaire (' + FB_TXT + '), niveau 1 à 4. Niveau de la leçon = moyenne des deux.' });
+  const it = CFG.grade.items.find(i => i.field === 'fr:FO'); if (it) it.label = 'Fil bleu partenaire';
+  const fn = CFG.filsRouges.find(f => f.id === 'FN'); if (fn) fn.explication = (fn.explication || '').replace(/\s*\(Test S1\)/, ' (sa meilleure vitesse de nage seule lors de sa 1re leçon)');
+  if (typeof refreshFRS === 'function') refreshFRS(); }
+function fbCard(n){
+  const fo = CFG.filsRouges.find(f => f.id === 'FO'); if (!fo || !FRS.some(f => f.id === 'FO')) return '';
+  const st = sortedStudents().filter(s => !isOff(attOf(n, s.id))), cur = sid => frStore().FO?.[n]?.[sid] || 0;
+  return `<div class="card"><h3 style="margin-top:0">🧵 Fil bleu · Partenaire d'entraînement <small class="muted">· leçon ${n}</small></h3>
+    <p class="muted small">Votre note de disponibilité (1 à 4) : ${esc(FB_TXT)}. Elle compte pour moitié avec la note de l'appli (critères d'observateur).</p>
+    <div class="fb-list">${st.map(s => { const v = cur(s.id), a = frObservateur(n, s.id);
+      return `<div class="fb-row"><span class="fb-n">${esc(nameOf(s.id))}</span><span class="fb-b">${[1, 2, 3, 4].map(k => `<button class="mini-lv ${v === k ? 'on' : ''}" style="--cc:${COMP_LV[k].c}" data-action="frSet" data-fr="FO" data-n="${n}" data-sid="${s.id}" data-v="${k}" title="${COMP_LV[k].n}">${k}</button>`).join('')}</span>
+        <small class="muted">appli : ${a && a.lv ? a.lv + '/4' : '—'}</small></div>`; }).join('') || '<p class="muted">Faites l\'appel d\'abord.</p>'}</div></div>`;
+}
+{ const _pf = profFin; profFin = function(){ return _pf() .replace(/(<div class="card fin-card">)/, fbCard(curLesson()) + '$1'); }; }
+/* routes des onglets */
+{ const _vp = viewProf; viewProf = function(){ const t = UI.profTab;
+    if (t === 'svPar') return sectHeader('jour') + parDuJour19();
+    if (t === 'svPdj') return sectHeader('jour') + profPdj19();
+    return _vp(); }; }
+{ const _t = ACT.tab; ACT.tab = d => { if (d.tab === 'svPdj' && isProf() && UI.profUnlocked) { UI.svBack = null; UI.svBackView = null; return go('prof', { profTab:'svPdj' }); } return _t(d); }; }
+/* navigation : toujours en bas à gauche */
+function navRefresh(){
+  let bar = document.getElementById('navbl'); if (!bar) { bar = document.createElement('nav'); bar.id = 'navbl'; document.body.appendChild(bar); }
+  const tr = $('#tb-right'), btns = tr ? [...tr.children].filter(e => !e.classList.contains('role-sw')) : [];
+  const out = [], has = sel => out.some(b => b.matches(sel)) || btns.some(b => b.matches(sel));
+  if (UI.view === 'prof' && isProf() && UI.profUnlocked) { const t = UI.profTab, sec = sectOf(t);
+    if (t !== 'menu' && sec && !has('[data-tab="menu"]')) out.push(Object.assign(document.createElement('div'), { innerHTML:'<button class="btn small" data-action="tab" data-tab="menu">☰ Menu</button>' }).firstChild);
+    if (sec === 'jour' && t !== 'hub') out.push(Object.assign(document.createElement('div'), { innerHTML:`<button class="btn small" data-action="tab" data-tab="hub">🧰 Leçon ${curLesson()}</button>` }).firstChild); }
+  bar.innerHTML = ''; [...btns, ...out].forEach(b => bar.appendChild(b));
+  document.body.classList.toggle('has-navbl', !!bar.children.length);
+}
+{ const _st = setTop; setTop = function(a, b, c){ _st(a, b, c); navRefresh(); }; }   // chaque vue passe par setTop
+{ const _r = render; render = function(){ autoTargets(); _r(); }; }
 
 /* =====================================================================
    14. Démarrage (après celui du socle)

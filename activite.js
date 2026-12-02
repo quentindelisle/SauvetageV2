@@ -91,7 +91,7 @@ window.APP_CONFIG = {
   url: '',                           // adresse en ligne : sinon saisie une fois dans l'espace enseignant (QR d'accès)
   color: '#0062C4',
   accent: '#F59A1B',
-  version: '1.8.1',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '1.9.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
 
   /* ---------- Organisation ---------- */
   mode: 'cycle',
