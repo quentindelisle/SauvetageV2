@@ -150,7 +150,7 @@ const ISSUES = {
   sai: { t:'Obstacle saisi (+5 s)', a:['immersion', 'enchainement'] },
   pri: { t:'Mauvaise prise du mannequin (+5 s)', a:['remorquage'] },
   vr:  { t:'Voies respiratoires du mannequin immergées (+5 s)', a:['remorquage'] },
-  vit: { t:'Nage plus lente que ta vitesse de sauveteur', a:['vitesse', 'glisse'] },
+  vit: { t:'Nage plus lente que ta vitesse cible', a:['vitesse', 'glisse'] },
   reg: { t:'Tu ralentis en fin de parcours : effort mal réparti', a:['allure'] },
   irr: { t:'Longueur nettement plus lente que les autres', a:['allure', 'virage'] },
   ent: { t:'Départ / entrée dans l’eau lents', a:['entree'] },

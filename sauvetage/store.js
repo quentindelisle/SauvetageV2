@@ -190,10 +190,12 @@ function emptyParcours(n=4){
 
 function countObstacles(p){ return p.obstacles.reduce((s,a)=>s+a.length,0); }
 
+/** pluriel : un cerceau → des cerceaux, un tapis → des tapis */
+const plur = (w, n) => n > 1 ? (/[sxz]$/.test(w) ? w : /(eau|au|eu)$/.test(w) ? w + 'x' : w + 's') : w;
 function summary(p){
   const c = {};
   p.obstacles.flat().forEach(o=>{ c[o.type]=(c[o.type]||0)+1; });
-  const parts = TYPE_ORDER.filter(t=>c[t]).map(t=>c[t]+' '+TYPES[t].short.toLowerCase()+(c[t]>1 && !/s$/.test(TYPES[t].short)?'s':''));
+  const parts = TYPE_ORDER.filter(t=>c[t]).map(t=>c[t]+' '+plur(TYPES[t].short.toLowerCase(), c[t]));
   parts.unshift(ENTREES[validEntree(p.entree)].short);
   return parts.length>1 ? parts.join(' · ') : parts[0]+' · aucun obstacle';
 }

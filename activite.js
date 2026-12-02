@@ -91,7 +91,7 @@ window.APP_CONFIG = {
   url: '',                           // adresse en ligne : sinon saisie une fois dans l'espace enseignant (QR d'accès)
   color: '#0062C4',
   accent: '#F59A1B',
-  version: '1.9.3',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '1.9.4',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
 
   /* ---------- Organisation ---------- */
   mode: 'cycle',
@@ -106,7 +106,7 @@ window.APP_CONFIG = {
     { id:'tps', label:'Temps du parcours', type:'number', per:'try', unit:'s', step:0.1, dec:1, min:0, max:0, agg:'best', better:'low',
       help:'Temps retenu du passage (chrono + pénalités de 5 s), rempli par le chrono de parcours.' },
     { id:'vit', label:'Vitesse de nage seule', type:'number', per:'try', unit:'m/s', step:0.01, dec:2, min:0, max:0, agg:'mean', better:'high', target:true,
-      help:'Nage hors obstacles. Cible = vitesse de nage de sauveteur mesurée au Test S1.' },
+      help:'Partie nagée, sans les obstacles, virages compris. Cible = meilleure vitesse de nage de la 1re leçon.' },
     { id:'rat', label:'Obstacles manqués ou saisis', type:'counter', per:'try', min:0, max:10, step:1, agg:'sum', better:'low', dec:0,
       help:'Obstacles manqués ou saisis pendant le passage (pénalités de 5 s).' },
     { id:'pil', label:'Critères du pilier observé', type:'number', per:'try', unit:'%', min:0, max:100, step:1, dec:0, agg:'mean', better:'high', show:false,

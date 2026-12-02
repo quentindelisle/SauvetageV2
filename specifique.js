@@ -92,9 +92,9 @@ function frNageur(n, sid){
   const f = avg(done.map(j => rawVal(n, sid, fR, j) || 0)), pen = f === 0 ? 0 : f <= 1 ? 1 : 2;
   const fTxt = f === 0 ? 'aucun obstacle raté' : `${fmtN(f, 1)} obstacle(s) raté(s) par passage`;
   const vs = vals(done.map(j => rawVal(n, sid, fV, j))), t = targetOf(sid, fV);
-  if (t == null || !vs.length) return { lv:null, why:`${done.length} passage(s) · ${fTxt} · sans vitesse de sauveteur` };
+  if (t == null || !vs.length) return { lv:null, why:`${done.length} passage(s) · ${fTxt} · sans vitesse cible` };
   const e = avg(vs.map(v => Math.abs(v / t - 1)));
-  return { lv:Math.max(1, FR_SPEED(e) - pen), why:`${done.length} passage(s) · écart à la vitesse de sauveteur ${Math.round(e * 100)} % · ${fTxt}` };
+  return { lv:Math.max(1, FR_SPEED(e) - pen), why:`${done.length} passage(s) · écart à la vitesse cible ${Math.round(e * 100)} % · ${fTxt}` };
 }
 function frObservateur(n, sid){
   const all = S.results[n] || {}; let any = false, obs = 0, tot = 0, fill = 0;
@@ -276,8 +276,8 @@ function finishCard(c){
   let sp = '';
   if (w.v && CH.nv !== 'ab') {
     if (CH.test) sp = `⏱️ Vitesse de nage de sauveteur : <b>${fmtV(w.v)}</b>${t != null ? ` <span class="muted">(cible actuelle : ${fmtV(t)})</span>` : ''}`;
-    else if (t != null) { const e = w.v / t - 1, ok = Math.abs(e) <= 0.10; sp = `🏊 Vitesse de nage (sans obstacle) : <b>${fmtV(w.v)}</b> · vitesse de sauveteur ${fmtV(t)} · <span class="${ok ? 'sv-ok' : 'sv-ko'}">${gapTxt(w.v, t)}${ok ? ' · vitesse stable 👍' : ''}</span>`; }
-    else sp = `🏊 Vitesse de nage (sans obstacle) : <b>${fmtV(w.v)}</b> <span class="muted">(pas encore de vitesse de sauveteur)</span>`;
+    else if (t != null) { const e = w.v / t - 1, ok = Math.abs(e) <= 0.10; sp = `🏊 Vitesse de nage (sans obstacle) : <b>${fmtV(w.v)}</b> · vitesse cible ${fmtV(t)} · <span class="${ok ? 'sv-ok' : 'sv-ko'}">${gapTxt(w.v, t)}${ok ? ' · vitesse stable 👍' : ''}</span>`; }
+    else sp = `🏊 Vitesse de nage (sans obstacle) : <b>${fmtV(w.v)}</b> <span class="muted">(pas encore de vitesse cible)</span>`;
   }
   const n = CH.n, more = CH.saved && !CH.sit ? nextTry(n, CH.sid) : null, I = CH.test ? null : chInfo(c);
   return `<div class="card sv-finish"><div class="sv-fin-t">${CH.nv === 'ab' ? '🏳️ Abandon · ' : 'Arrivée · '}${Chrono.fmt(total)}${pen.n ? ` <small>+ ${pen.n} × 5 s = <b>${Chrono.fmt(total + pen.sec * 1000)}</b></small>` : ''}</div>
@@ -318,7 +318,7 @@ function viewChrono(){
       ${CH.test ? `<div class="sv-test">⏱️ <b>Test de vitesse de nage de sauveteur</b> · ${p.n * 25} m sans obstacle</div>` : ''}
       <button class="sv-par" data-action="svPickPar" ${locked || CH.test || CH.sit ? 'disabled' : ''}>${thumb(p)}<span><small>Parcours</small><b>${esc(p.name)}</b>
         <small>${p.n * 25} m · ${esc(entreeLbl(p))}${(g => g ? ' · ' + CCF.NIV[g.niv].short + (g.sure ? '' : ' (estimé)') : '')(CCF.guessNiv(p))}${!locked && !CH.test && !CH.sit && pars.length !== 1 ? ' · toucher pour changer' : ''}</small></span></button>
-      <div class="sv-duo"><div class="sv-who"><small>🏊 Nageur</small><b>${esc(nameOf(CH.sid))}</b><small>${t != null ? 'Vitesse de sauveteur : ' + fmtV(t) : CH.test ? 'Test : sa vitesse sera mesurée' : 'Pas encore de vitesse de sauveteur'}</small></div>
+      <div class="sv-duo"><div class="sv-who"><small>🏊 Nageur</small><b>${esc(nameOf(CH.sid))}</b><small>${t != null ? 'Vitesse de nage cible : ' + fmtV(t) : CH.test ? 'Test : sa vitesse sera mesurée' : 'Pas encore de vitesse de sauveteur'}</small></div>
         <button class="sv-who obs ${CH.oid ? '' : 'empty'}" data-action="svPickObs"><small>👀 Observateur</small><b>${CH.oid ? esc(nameOf(CH.oid)) : 'Choisir…'}</b><small>Il observe et coche les critères</small></button></div>
       ${x.pil.length ? `<label class="sv-pilsel"><small>Pilier observé</small><select id="sv-pil">${x.pil.map(id => pilier(id)).filter(Boolean).map(P => `<option value="${P.id}" ${CH.pi === P.id ? 'selected' : ''}>${esc(P.n)}</option>`).join('')}<option value="" ${!CH.pi ? 'selected' : ''}>Pas d'observation</option></select></label>` : ''}
     </div>
@@ -791,6 +791,17 @@ function lossList(p, x, issues){
   const g = (issues || []).find(i => i.c === 'reg'); if (g && g.s >= 0.8) out.push({ s:g.s, where:'2e moitié du parcours', what:'tu ralentis : effort mal réparti' });
   return out.sort((a, b) => b.s - a.s);
 }
+/* les trois vitesses d'un passage : sauveteur (parcours complet), nage (partie nagée, virages compris), obstacles */
+function speeds3(p, x){
+  const D = splitData(p, x), tot = vals(D.rows.map(r => r.t)).reduce((a, b) => a + b, 0), dist = D.rows.filter(r => r.t != null).length * 25;
+  const sd = vals(D.rows.map(r => r.st != null ? r.sd : null)).reduce((a, b) => a + b, 0), st = vals(D.rows.map(r => r.st)).reduce((a, b) => a + b, 0);
+  const ot = vals(D.obs).reduce((a, b) => a + b, 0), od = Math.max(0, dist - sd);
+  return { sauv:{ v:tot ? dist / tot : null, d:dist, t:tot }, nage:{ v:st ? sd / st : null, d:sd, t:st }, obs:{ v:ot && od ? od / ot : null, d:od, t:ot } };
+}
+function speeds3HTML(p, x, tg){
+  if (!p || !x || !x.l) return ''; const K = speeds3(p, x), box = (cls, ico, t, sub, o) => `<div class="v3 ${cls}"><small>${ico} ${t}</small><b>${o.v ? fmtN(o.v, 2) : '—'} <i>m/s</i></b><span>${fmtN(o.d, 0)} m en ${tS(o.t)}</span><em>${sub}</em></div>`;
+  return `<div class="v3-row">${box('v3-s', '🛟', 'Vitesse de sauveteur', 'parcours complet, obstacles compris', K.sauv)}${box('v3-n', '🏊', 'Vitesse de nage', 'partie nagée sans les obstacles, virages compris' + (tg ? ` · cible ${fmtN(tg, 2)} m/s` : ''), K.nage)}${K.obs.t ? box('v3-o', '🚧', 'Vitesse moyenne dans les obstacles', 'distance des obstacles ÷ temps passé dedans', K.obs) : ''}</div>`;
+}
 function speedStrip(p, x){
   if (!p || !x || !x.l) return '';
   const D = splitData(p, x); if (!D.rows.some(r => r.v)) return '';
@@ -801,12 +812,12 @@ function splitsHTML(p, x, issues, max = 6){
   if (!p || !x || !x.l) return '';
   const D = splitData(p, x), Lo = lossList(p, x, issues), top = Math.max(1, ...Lo.map(l => l.s));
   const vs = vals(D.rows.map(r => r.v)), vb = vs.length ? Math.max(...vs) : null;
-  return `<div class="sv-splits"><div class="sv-eyebrow">📊 Vitesses et temps de passage</div>${speedStrip(p, x)}
-    <div class="scroll-x"><table class="tbl sv-split"><thead><tr><th>25 m</th><th>Temps</th><th>Vitesse de course</th><th>Vitesse de nage</th><th>50 m</th></tr></thead><tbody>
+  return `<div class="sv-splits"><div class="sv-eyebrow">📊 Vitesses et temps de passage</div>${speeds3HTML(p, x)}${speedStrip(p, x)}
+    <div class="scroll-x"><table class="tbl sv-split"><thead><tr><th>25 m</th><th>Temps</th><th>Vitesse de sauveteur</th><th>Vitesse de nage</th><th>50 m</th></tr></thead><tbody>
     ${D.rows.map((r, i) => { const pr = i % 2 === 0 ? D.pairs[i / 2] : null;
       return `<tr><td class="nm">${esc(Store.lenLabel(r.li))}${r.nObs ? ` <small class="muted">· ${r.nObs} obst.</small>` : ''}</td><td>${tS(r.t)}</td><td class="${r.v && vb && r.v === vb ? 'sv-best' : ''}"><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td><td>${r.sw ? fmtN(r.sw, 2) + ' m/s' : '—'}</td>
         ${pr ? `<td rowspan="${pr.d === 50 ? 2 : 1}" class="sv-50"><small>${pr.i * 25} → ${pr.i * 25 + pr.d} m</small><b>${pr.v ? fmtN(pr.v, 2) : '—'} m/s</b><small>${tS(pr.t)}</small></td>` : ''}</tr>`; }).join('')}</tbody></table></div>
-    <small class="muted">Vitesse de course = 25 m ÷ temps de la longueur, obstacles compris · vitesse de nage = distance nagée sans obstacle ÷ temps passé sans obstacle.</small></div>
+    <small class="muted">Vitesse de sauveteur = 25 m ÷ temps de la longueur, obstacles compris · vitesse de nage = partie nagée sans les obstacles, virages compris.</small></div>
     <div class="sv-eyebrow" style="margin-top:12px">🔍 Où le nageur perd du temps</div>
     ${Lo.length ? `<ol class="sv-iss">${Lo.slice(0, max).map(l => `<li><div><b>${esc(l.where)}</b> : ${esc(l.what)}</div><span class="sv-lost"><i style="width:${Math.max(4, Math.round(l.s / top * 100))}%"></i><em>≈ ${fmtN(l.s, 1)} s perdues</em></span></li>`).join('')}</ol>`
       : '<p class="sv-ok">✓ Pas de perte de temps nette repérée : parcours régulier.</p>'}`;
@@ -854,7 +865,7 @@ function dgOf(sid){
 const ATL = () => window.SAUV_ATELIERS || [];
 const atelier = id => ATL().find(a => a.id === id) || null;
 const PBS = [
-  ['vit', 'Je nage moins vite que ma vitesse de sauveteur'], ['reg', 'Je ralentis en fin de parcours'], ['irr', 'Mes longueurs ne sont pas régulières'],
+  ['vit', 'Je nage moins vite que ma vitesse cible'], ['reg', 'Je ralentis en fin de parcours'], ['irr', 'Mes longueurs ne sont pas régulières'],
   ['ent', 'Je perds du temps au départ, à l’entrée dans l’eau'], ['vir', 'Je perds du temps aux virages'], ['cer', 'Je perds du temps sous les cerceaux'],
   ['man', 'Je manque des obstacles'], ['sai', 'Je touche ou je saisis les obstacles'], ['tap', 'Je perds du temps au tapis'],
   ['apn', 'Mon apnée est trop lente ou trop courte'], ['obj', 'Je ne ramasse pas l’objet du premier coup'], ['rem', 'Mon remorquage est lent ou trop court'],
@@ -1304,15 +1315,15 @@ function rcDetail(p, x){   // une ligne par longueur (ses obstacles empilés dan
       <td>${O.length ? col('nom') : '<span class="muted">nage seule</span>'}</td><td>${col('t')}</td><td>${col('ok')}</td></tr>`;
   }).join('');
   const pen = CCF.penOf(x.pe);
-  return `<table class="pr-t rc-det"><thead><tr><th>Longueur</th><th>Temps</th><th>Vitesse de course<br><small>m/s, obstacles compris</small></th><th>Temps sans obstacle</th><th>Vitesse de nage<br><small>m/s, sans obstacle</small></th><th>Obstacle</th><th>Temps obstacle</th><th>Réalisé</th></tr></thead><tbody>${rows}
+  return `<table class="pr-t rc-det"><thead><tr><th>Longueur</th><th>Temps</th><th>Vitesse de sauveteur<br><small>m/s, obstacles compris</small></th><th>Temps sans obstacle</th><th>Vitesse de nage<br><small>m/s, sans obstacle, virages compris</small></th><th>Obstacle</th><th>Temps obstacle</th><th>Réalisé</th></tr></thead><tbody>${rows}
       <tr class="rc-tot"><td><b>Total</b></td><td><b>${tS(tot)}</b></td><td><b>${tot ? fmtN(p.n * 25 / tot, 2) : '—'}</b></td><td><b>${tS(stT)}</b> <small>/ ${fmtN(sdT, 0)} m</small></td><td><b>${stT ? fmtN(sdT / stT, 2) : '—'}</b></td>
         <td colspan="2">dans les obstacles : <b>${tS(sumO)}</b></td><td>${pen.n ? `pénalités : ${pen.n} × 5 s` : 'aucune pénalité'}</td></tr></tbody></table>
     ${D.pairs.length > 1 ? `<p class="rc-50"><b>Chaque 50 m :</b> ${D.pairs.map(q => `${q.i * 25}→${q.i * 25 + q.d} m : <b>${tS(q.t)}</b> · ${q.v ? fmtN(q.v, 2) : '—'} m/s`).join(' &nbsp;|&nbsp; ')}</p>` : ''}
-    <p class="rc-def">Vitesse de nage = distance nagée sans obstacle ÷ temps passé sans obstacle (temps de la longueur moins le temps chronométré sur ses obstacles).</p>`;
+    <p class="rc-def">Vitesse de sauveteur = distance ÷ temps, obstacles compris · vitesse de nage = distance nagée ÷ temps de nage (temps de la longueur moins le temps chronométré sur ses obstacles, virages compris) · vitesse dans les obstacles = distance des obstacles ÷ temps passé dedans.</p>`;
 }
 const RC_Q = ['Sur quelle(s) longueur(s) ta vitesse baisse-t-elle ? Que se passe-t-il à cet endroit ?',
   'Quel obstacle te prend le plus de temps ? Combien de temps mettrais-tu pour nager la même distance ?',
-  'Ta vitesse de nage (sans obstacle) est-elle proche de ta vitesse de sauveteur ? Est-elle régulière d’une longueur à l’autre ?',
+  'Compare tes trois vitesses : laquelle est la plus faible ? Ta vitesse de nage est-elle proche de ta vitesse cible et régulière d’une longueur à l’autre ?',
   'Quels obstacles ou quelles distances as-tu manqués ? Quelles pénalités as-tu prises ?',
   'Ce que je décide de travailler la prochaine fois :'];
 function rcPilier(n, sid, k, X){
@@ -1334,7 +1345,7 @@ function rcPass(n, s, k){
   return { I, html:`<div class="rc-pass"><h3>Passage ${k + 1} · ${esc(I.p.name)} <small>${I.p.n * 25} m · ${esc(Store.summary(I.p))}</small></h3>
     <p>Temps : <b>${CCF.fmtT(E.raw)}</b>${E.pen.n ? ` + ${E.pen.n} pénalité${E.pen.n > 1 ? 's' : ''} × 5 s = <b>${CCF.fmtT(E.tR)}</b>` : ' · aucune pénalité'}
       ${E.est && E.t150 != null ? ` · ≈ ${CCF.fmtT(E.t150)} sur 150 m` : ''}${sx && E.tDeg ? ` · <b>Degré ${E.tDeg}</b> du temps` : ''}${E.nv ? ` · ⛔ ${esc(CCF.NV[E.nv])}` : ''}</p>
-    ${w ? `<p>Vitesse de nage (sans obstacle) : <b>${fmtV(w)}</b>${tg ? ` · ta vitesse de sauveteur : ${fmtV(tg)}` : ''}</p>` : ''}
+    ${speeds3HTML(I.p, I.x, tg)}
     ${rcDetail(I.p, I.x)}
     ${rcPilier(n, s.id, k, X)}
     ${sx && E.gap != null ? `<p class="rc-next">🎯 Pour le degré ${E.tDeg + 1} du temps : gagner <b>${fmtN(E.gap, 1)} s</b>${E.est ? ' sur ce parcours' : ` (temps à battre : ${CCF.fmtT(E.next)})`}</p>` : sx && E.tDeg === 4 ? '<p class="rc-next">🏆 Degré 4 du temps atteint</p>' : ''}</div>` };
@@ -2094,7 +2105,7 @@ window.SAUV.frPartenaire = frPartenaire;
   if (fo) Object.assign(fo, { nom:'Fil bleu · Partenaire d\'entraînement', couleur:'#1E5FD8', regle:{ type:'fonction', calcul:(n, sid) => frPartenaire(n, sid) },
     explication:'Moitié appli : comme observateur, renseigner les 3 critères du pilier sur les passages observés (95 % → très bonne ; 80 % → satisfaisante ; 50 % → fragile). Moitié enseignant : disponibilité pour le partenaire (' + FB_TXT + '), niveau 1 à 4. Niveau de la leçon = moyenne des deux.' });
   const it = CFG.grade.items.find(i => i.field === 'fr:FO'); if (it) it.label = 'Fil bleu partenaire';
-  const fn = CFG.filsRouges.find(f => f.id === 'FN'); if (fn) fn.explication = (fn.explication || '').replace(/\s*\(Test S1\)/, ' (sa meilleure vitesse de nage seule lors de sa 1re leçon)');
+  const fn = CFG.filsRouges.find(f => f.id === 'FN'); if (fn) fn.explication = 'Ne rater aucun obstacle et garder une vitesse de nage (partie nagée, sans les obstacles, virages compris) stable et proche de sa vitesse cible (sa meilleure vitesse de nage lors de sa 1re leçon). Écart moyen ≤ 5 % → très bonne ; ≤ 10 % → satisfaisante ; ≤ 20 % → fragile ; au-delà → insuffisante. Un obstacle raté par passage en moyenne retire un niveau, plus d’un en retire deux.';
   if (typeof refreshFRS === 'function') refreshFRS(); }
 function fbCard(n){
   const fo = CFG.filsRouges.find(f => f.id === 'FO'); if (!fo || !FRS.some(f => f.id === 'FO')) return '';
