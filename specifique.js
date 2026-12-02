@@ -1280,7 +1280,7 @@ function rcSplits(p, x){
       <tr><td>Vitesse</td>${D.pairs.map(q => `<td><b>${q.v ? fmtN(q.v, 2) : '—'}</b> m/s</td>`).join('')}</tr></table>` : ''}`;
 }
 function rcPlan(p){   // plan du parcours (image) avec les obstacles écrits en toutes lettres
-  try { const W = 720, H = 30 + p.n * 36, cv = document.createElement('canvas'), z = 2; cv.width = W * z; cv.height = H * z;
+  try { const W = 760, H = 24 + p.n * 22, cv = document.createElement('canvas'), z = 2; cv.width = W * z; cv.height = H * z;
     const ctx = cv.getContext('2d'); ctx.setTransform(z, 0, 0, z, 0, 0); Schema.draw(ctx, p, W, H, { theme:'light' });
     return `<img class="rc-plan" src="${cv.toDataURL('image/png')}" alt="Plan du parcours">`; } catch(e) { return ''; }
 }
@@ -1290,25 +1290,25 @@ function rcValid(o, a){   // validation de l'obstacle, faits bruts
     return t.length ? `<span class="ko">${esc(t.join(' · '))}</span>` : '<span class="ok">✓ sans pénalité</span>'; }
   return a[0] ? `<span class="ko">✗ Manqué (+${5 * a[0]} s)</span>` : a[1] ? `<span class="ko">✋ Saisi (+${5 * a[1]} s)</span>` : '<span class="ok">✓ Réussi</span>';
 }
-function rcDetail(p, x){
+function rcDetail(p, x){   // une ligne par longueur (ses obstacles empilés dans la même ligne) : compact en hauteur
   const D = splitData(p, x), ob = D.obs, sumO = vals(ob).reduce((a, b) => a + b, 0), tot = vals(D.rows.map(r => r.t)).reduce((a, b) => a + b, 0);
   const sdT = vals(D.rows.map(r => r.st != null ? r.sd : null)).reduce((a, b) => a + b, 0), stT = vals(D.rows.map(r => r.st)).reduce((a, b) => a + b, 0);
   const rows = D.rows.map(r => {
     const L = D.L.map((q, i) => ({ q, i })).filter(e => e.q.li === r.li);
-    return `<tr class="rc-len"><td><b>${esc(Store.lenLabel(r.li))}</b> <small>${r.li * 25} → ${(r.li + 1) * 25} m</small></td><td>${L.length ? L.length + ' obstacle' + (L.length > 1 ? 's' : '') : 'nage seule'}</td>
-        <td><b>${tS(r.t)}</b></td><td><b>${r.v ? fmtN(r.v, 2) : '—'}</b> m/s</td>
-        <td>${r.st != null ? `${tS(r.st)} <small>pour ${fmtN(r.sd, 0)} m</small>` : '—'}</td><td><b>${r.sw ? fmtN(r.sw, 2) : '—'}</b> m/s</td><td></td></tr>`
-      + L.map(e => { const o = e.q.o, t = ob[e.i], pl = CCF.plannedOf(o), dn = x.dd && x.dd[e.i] != null ? x.dd[e.i] : (t != null ? pl : null), dist = o.type === 'apnee' || o.type === 'mannequin';
-        return `<tr class="rc-ob"><td>↳ à ${o.dist} m</td><td>${esc(Store.obsLabel(o))}</td><td>${tS(t)}</td><td>${dist && dn && t ? fmtN(dn / t, 2) + ' m/s' : ''}</td><td></td><td></td>
-          <td>${dist && dn != null ? `<b class="${dn < pl ? 'ko' : 'ok'}">${dn} m réalisés / ${pl} m</b> · ` : ''}${rcValid(o, x.pe && x.pe[e.i])}</td></tr>`; }).join('');
+    const ob1 = e => { const o = e.q.o, t = ob[e.i], pl = CCF.plannedOf(o), dn = x.dd && x.dd[e.i] != null ? x.dd[e.i] : (t != null ? pl : null), dist = o.type === 'apnee' || o.type === 'mannequin';
+      return { nom:`${esc(Store.obsLabel(o))} <small>à ${o.dist} m</small>`, t:`${tS(t)}${dist && dn && t ? ` <small>(${fmtN(dn / t, 2)} m/s)</small>` : ''}`,
+        ok:`${dist && dn != null ? `<b class="${dn < pl ? 'ko' : 'ok'}">${dn}/${pl} m</b> · ` : ''}${rcValid(o, x.pe && x.pe[e.i])}` }; };
+    const O = L.map(ob1), col = k => O.length ? O.map(o => `<div>${o[k]}</div>`).join('') : '—';
+    return `<tr><td class="rc-lt"><b>${esc(Store.lenLabel(r.li))}</b><small>${r.li * 25}→${(r.li + 1) * 25} m</small></td><td><b>${tS(r.t)}</b></td><td><b>${r.v ? fmtN(r.v, 2) : '—'}</b></td>
+      <td>${r.st != null ? `${tS(r.st)} <small>/ ${fmtN(r.sd, 0)} m</small>` : '—'}</td><td><b>${r.sw ? fmtN(r.sw, 2) : '—'}</b></td>
+      <td>${O.length ? col('nom') : '<span class="muted">nage seule</span>'}</td><td>${col('t')}</td><td>${col('ok')}</td></tr>`;
   }).join('');
   const pen = CCF.penOf(x.pe);
-  return `<table class="pr-t rc-det"><thead><tr><th>Longueur / repère</th><th>À faire</th><th>Temps</th><th>Vitesse de course<br><small>obstacles compris</small></th><th>Temps sans obstacle</th><th>Vitesse de nage<br><small>sans obstacle</small></th><th>Obstacle : réalisé</th></tr></thead><tbody>${rows}
-      <tr class="rc-tot"><td colspan="2"><b>Total</b></td><td><b>${tS(tot)}</b></td><td><b>${tot ? fmtN(p.n * 25 / tot, 2) : '—'}</b> m/s</td><td><b>${tS(stT)}</b> <small>pour ${fmtN(sdT, 0)} m</small></td><td><b>${stT ? fmtN(sdT / stT, 2) : '—'}</b> m/s</td>
-        <td>temps dans les obstacles : ${tS(sumO)}${pen.n ? ` · pénalités : ${pen.n} × 5 s` : ''}</td></tr></tbody></table>
-    <p class="rc-def">Vitesse de nage = distance nagée sans obstacle ÷ temps passé sans obstacle (tout le temps de la longueur moins le temps chronométré sur ses obstacles).</p>
-    ${D.pairs.length > 1 ? `<table class="pr-t rc-sp"><tr><th>Chaque 50 m</th>${D.pairs.map(q => `<th>${q.i * 25} → ${q.i * 25 + q.d} m</th>`).join('')}</tr>
-      <tr><td>Durée</td>${D.pairs.map(q => `<td>${tS(q.t)}</td>`).join('')}</tr><tr><td>Vitesse</td>${D.pairs.map(q => `<td><b>${q.v ? fmtN(q.v, 2) : '—'}</b> m/s</td>`).join('')}</tr></table>` : ''}`;
+  return `<table class="pr-t rc-det"><thead><tr><th>Longueur</th><th>Temps</th><th>Vitesse de course<br><small>m/s, obstacles compris</small></th><th>Temps sans obstacle</th><th>Vitesse de nage<br><small>m/s, sans obstacle</small></th><th>Obstacle</th><th>Temps obstacle</th><th>Réalisé</th></tr></thead><tbody>${rows}
+      <tr class="rc-tot"><td><b>Total</b></td><td><b>${tS(tot)}</b></td><td><b>${tot ? fmtN(p.n * 25 / tot, 2) : '—'}</b></td><td><b>${tS(stT)}</b> <small>/ ${fmtN(sdT, 0)} m</small></td><td><b>${stT ? fmtN(sdT / stT, 2) : '—'}</b></td>
+        <td colspan="2">dans les obstacles : <b>${tS(sumO)}</b></td><td>${pen.n ? `pénalités : ${pen.n} × 5 s` : 'aucune pénalité'}</td></tr></tbody></table>
+    ${D.pairs.length > 1 ? `<p class="rc-50"><b>Chaque 50 m :</b> ${D.pairs.map(q => `${q.i * 25}→${q.i * 25 + q.d} m : <b>${tS(q.t)}</b> · ${q.v ? fmtN(q.v, 2) : '—'} m/s`).join(' &nbsp;|&nbsp; ')}</p>` : ''}
+    <p class="rc-def">Vitesse de nage = distance nagée sans obstacle ÷ temps passé sans obstacle (temps de la longueur moins le temps chronométré sur ses obstacles).</p>`;
 }
 const RC_Q = ['Sur quelle(s) longueur(s) ta vitesse baisse-t-elle ? Que se passe-t-il à cet endroit ?',
   'Quel obstacle te prend le plus de temps ? Combien de temps mettrais-tu pour nager la même distance ?',
