@@ -206,7 +206,7 @@ const CH_KEY = ROOT_KEY + '.chrono';
 let CH = null, chTimer = null, wakeLock = null, lastTap = 0;
 try { CH = JSON.parse(localStorage.getItem(CH_KEY)); } catch(e){ CH = null; }
 const persistCH = () => { try { CH ? localStorage.setItem(CH_KEY, JSON.stringify(CH)) : localStorage.removeItem(CH_KEY); } catch(e){} };
-const OBS_DIST = { cerceau:2, objet:2, tapis:3 };
+const OBS_DIST = { cerceau:1, objet:1, tapis:3 };   // distance comptée dans l'obstacle (apnée, mannequin : distance annoncée);
 function swimOf(p, lens, obsList, timed){
   let d = 0, t = 0;
   for (let i = 0; i < p.n; i++) {
@@ -326,10 +326,8 @@ function viewChrono(){
     <div class="sv-clock ${!c.started ? 'idle' : c.finished || ab ? 'done' : ''}" id="sv-clock">${Chrono.fmt(ab ? chTotal(c) : c.elapsed)}</div>
     ${ab ? '<div class="sv-nv">🏳️ Abandon : passage non validé</div>' : ''}
     ${(() => { const o = stepObs(c.next);
-      if (isDistObs(o) && !ab) { const pl = plannedOf(o);
-        return `<div class="sv-dist"><div class="sv-dist-h"><b>${esc(c.next.label)}</b> · ${esc(c.next.sub)}<br>Touchez la distance réalisée :</div>
-          <div class="sv-dist-g">${distOpts(o).map(d => `<button class="sv-tap k-obsEnd sv-dbtn ${d === pl ? 'full' : ''}" data-dd="${d}"><span class="sv-tl">${d} m</span><span class="sv-ts">${d === pl ? 'complet ✓' : 'arrêt'}</span></button>`).join('')}</div></div>`; }
-      return `<button class="sv-tap ${c.next ? 'k-' + c.next.kind : ''}" id="sv-tap" ${c.finished || ab ? 'disabled' : ''}><span class="sv-tl">${c.next ? esc(c.next.label) : 'Terminé'}</span><span class="sv-ts">${c.next ? esc(c.next.sub) : 'Temps final ' + Chrono.fmt(c.total)}</span></button>`; })()}
+      const wh = (() => { const lk = CH.s.taps.length - 1, st = c.steps[lk], lo = st && st.kind === 'obsEnd' ? stepObs(st) : null; return isDistObs(lo) && !ab && !c.finished ? wheelHTML(lk, lo, st) : ''; })();
+      return wh + `<button class="sv-tap ${c.next ? 'k-' + c.next.kind : ''}" id="sv-tap" ${c.finished || ab ? 'disabled' : ''}><span class="sv-tl">${c.next ? esc(c.next.label) : 'Terminé'}</span><span class="sv-ts">${c.next ? esc(c.next.sub) : 'Temps final ' + Chrono.fmt(c.total)}</span></button>`; })()}
     ${penToolsHTML(c, locked)}
     ${c.finished || ab ? obsCard() + finishCard(c) : ''}
   </div><div class="sv-col">
@@ -339,6 +337,7 @@ function viewChrono(){
   // liaisons
   const tap = $('#sv-tap'); if (tap) tap.addEventListener('pointerdown', e => { e.preventDefault(); doTap(); });
   $$('.sv-dbtn').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); doTap(+b.dataset.dd); }));
+  bindWheels();
   const ps = $('#sv-pil'); if (ps) ps.onchange = () => { CH.pi = ps.value || null; CH.ob = [null, null, null]; CH.saved = false; persistCH(); rerender(); };
   let done = -1; c.lengths.forEach((l, i) => { if (l.dur != null) done = i; });
   const hl = c.next ? { li:c.next.kind === 'start' ? 0 : c.next.li, obsId:c.next.obsId ?? null } : null;
@@ -347,6 +346,24 @@ function viewChrono(){
   if (running && !chTimer) chTimer = setInterval(() => { const el = $('#sv-clock'); if (el && CH) el.textContent = Chrono.fmt(Chrono.elapsed(CH.s)); }, 100);
   if (!running && chTimer) { clearInterval(chTimer); chTimer = null; }
   lockScreen();
+}
+/* roue graduée : distance exacte (au mètre) réalisée en apnée ou en remorquage, saisie par l'observateur */
+const WH_STEP = 36;
+function wheelHTML(k, o, st){
+  const pl = plannedOf(o), v = CH.dd && CH.dd[k] != null ? CH.dd[k] : pl;
+  return `<div class="sv-wh" data-k="${k}" data-max="${pl}"><div class="sv-wh-h"><span>${o.type === 'apnee' ? '🫧' : '🛟'} <b>${esc(Store.TYPES[o.type].short)}</b>${st ? ` · ${esc(Store.lenLabel(st.li))}` : ''} — distance réalisée</span>
+      <span class="sv-wh-val"><b class="sv-wh-v">${v}</b> m <small>/ ${pl} m</small></span></div>
+    <div class="sv-wh-box"><button class="sv-wh-b" data-d="-1" aria-label="moins 1 m">−</button><div class="sv-wh-rw"><div class="sv-wh-r"><div class="sv-wh-in"><b class="sv-wh-sp"></b>${Array.from({ length:pl + 1 }, (_, m) => `<span class="${m % 5 === 0 ? 'maj' : ''}" data-m="${m}"><i></i><em>${m % 5 === 0 || m === pl ? m : ''}</em></span>`).join('')}<b class="sv-wh-sp"></b></div></div><div class="sv-wh-c"></div></div><button class="sv-wh-b" data-d="1" aria-label="plus 1 m">+</button></div>
+    <small class="muted">Faites tourner la roue (ou − / +) jusqu'à l'endroit où l'élève s'est arrêté. ${pl} m = obstacle complet.</small></div>`;
+}
+function bindWheels(){
+  $$('.sv-wh').forEach(w => { const r = w.querySelector('.sv-wh-r'), k = +w.dataset.k, mx = +w.dataset.max, lab = w.querySelector('.sv-wh-v');
+    const get = () => CH.dd && CH.dd[k] != null ? CH.dd[k] : mx;
+    const put = (v, re) => { if (!r.isConnected) return; v = Math.max(0, Math.min(mx, Math.round(v))); CH.dd = CH.dd || {}; if (CH.dd[k] === v) return; CH.dd[k] = v; CH.saved = false; persistCH(); lab.textContent = v; if (re) rerender(); };
+    let ready = false; requestAnimationFrame(() => { w.querySelectorAll('.sv-wh-sp').forEach(b => { b.style.width = Math.max(0, r.clientWidth / 2 - WH_STEP / 2) + 'px'; }); r.scrollLeft = get() * WH_STEP; setTimeout(() => { ready = true; }, 150); });
+    let tm = null; r.addEventListener('scroll', () => { if (!ready) return; lab.textContent = Math.max(0, Math.min(mx, Math.round(r.scrollLeft / WH_STEP))); clearTimeout(tm); tm = setTimeout(() => { if (r.isConnected && ready) put(r.scrollLeft / WH_STEP, true); }, 350); }, { passive:true });
+    w.querySelectorAll('.sv-wh-b').forEach(b => b.onclick = () => { put(get() + (+b.dataset.d), false); r.scrollTo({ left:get() * WH_STEP, behavior:'smooth' }); });
+    w.querySelectorAll('.sv-wh-in span').forEach(sp => sp.onclick = () => r.scrollTo({ left:+sp.dataset.m * WH_STEP, behavior:'smooth' })); });
 }
 function doTap(dd){
   if (!CH || UI.view !== 'chrono' || CH.nv === 'ab') return;
@@ -692,7 +709,8 @@ function penGridHTML(c){
   if (CH.test || !c.obstacles.length) return '';
   const mq = c.obstacles.some(x => x.o.type === 'mannequin');
   return `<div class="sv-pgrid"><div class="sv-eyebrow">✅ Validation des obstacles (observateur) · 5 s par pénalité</div>${c.obstacles.map((x, i) => { const a = CH.pe[i] || [0, 0, 0, 0];
-    return `<div class="sv-pg-r"><span><b>${esc(Store.TYPES[x.o.type].short)}</b> <small class="muted">${esc(Store.lenLabel(x.li))} · ${x.o.dist} m</small></span><span class="btn-row">${x.o.type === 'mannequin'
+    const kk = isDistObs(x.o) ? c.steps.findIndex(st => st.kind === 'obsEnd' && st.li === x.li && st.obsId === x.o.id) : -1;
+    return (kk >= 0 && kk < CH.s.taps.length ? wheelHTML(kk, x.o, c.steps[kk]) : '') + `<div class="sv-pg-r"><span><b>${esc(Store.TYPES[x.o.type].short)}</b> <small class="muted">${esc(Store.lenLabel(x.li))} · ${x.o.dist} m</small></span><span class="btn-row">${x.o.type === 'mannequin'
       ? [2, 3].map(j => `<span class="sv-pc2"><small>${PEN_K[j][0]} ${PEN_K[j][1]}</small><span class="stepper"><button class="cbtn" data-action="svPen" data-i="${i}" data-j="${j}" data-d="-1" ${a[j] ? '' : 'disabled'}>−</button><b>${a[j]}</b><button class="cbtn" data-action="svPen" data-i="${i}" data-j="${j}" data-d="1">+</button></span></span>`).join('')
       : `<button class="chip ${!a[0] && !a[1] ? 'on' : ''}" data-action="svPenSet" data-i="${i}" data-v="">✓ Réussi</button><button class="chip ${a[1] ? 'on' : ''}" data-action="svPenSet" data-i="${i}" data-v="1">✋ Saisi</button><button class="chip ${a[0] ? 'on' : ''}" data-action="svPenSet" data-i="${i}" data-v="0">❌ Manqué</button>`}</span></div>`; }).join('')}
     ${mq ? `<div class="btn-row" style="margin-top:8px"><button class="chip ${CH.nv === 'nr' ? 'on' : ''}" data-action="svNv" data-v="nr">⛔ Mannequin non ramené</button><button class="chip ${CH.nv === 'vi' ? 'on' : ''}" data-action="svNv" data-v="vi">⛔ Voies resp. toujours immergées</button></div>` : ''}</div>`;
@@ -769,7 +787,7 @@ function passMini(n, sid, k){
     <button class="btn small" data-action="svAna" data-sid="${sid}" data-n="${n}" data-k="${k}">🔍 Analyse</button></div>${speedStrip(I.p, I.x)}`;
 }
 /* ---------- temps de passage : vitesse de chaque 25 m et de chaque 50 m, pertes de temps localisées ---------- */
-const OBSD = { cerceau:2, objet:2, tapis:3 };
+const OBSD = { cerceau:1, objet:1, tapis:3 };
 const tS = v => v == null ? '—' : fmtN(v, 1) + ' s';
 function splitData(p, x){
   const L = CCF.flat(p), lens = (x.l || []).map(v => v == null ? null : v / 10), obs = (x.o || []).map(v => v == null ? null : v / 10);
@@ -800,7 +818,7 @@ function speeds3(p, x){
 }
 function speeds3HTML(p, x, tg){
   if (!p || !x || !x.l) return ''; const K = speeds3(p, x), box = (cls, ico, t, sub, o) => `<div class="v3 ${cls}"><small>${ico} ${t}</small><b>${o.v ? fmtN(o.v, 2) : '—'} <i>m/s</i></b><span>${fmtN(o.d, 0)} m en ${tS(o.t)}</span><em>${sub}</em></div>`;
-  return `<div class="v3-row">${box('v3-s', '🛟', 'Vitesse de sauveteur', 'parcours complet, obstacles compris', K.sauv)}${box('v3-n', '🏊', 'Vitesse de nage', 'partie nagée sans les obstacles, virages compris' + (tg ? ` · cible ${fmtN(tg, 2)} m/s` : ''), K.nage)}${K.obs.t ? box('v3-o', '🚧', 'Vitesse moyenne dans les obstacles', 'distance des obstacles ÷ temps passé dedans', K.obs) : ''}</div>`;
+  return `<div class="v3-row">${box('v3-s', '🛟', 'Vitesse de sauveteur', 'parcours complet, obstacles compris', K.sauv)}${box('v3-n', '🏊', 'Vitesse de nage', 'partie nagée sans les obstacles, virages compris' + (tg ? ` · cible ${fmtN(tg, 2)} m/s` : ''), K.nage)}${K.obs.t ? box('v3-o', '🚧', 'Vitesse moyenne dans les obstacles', 'temps du début à la fin de chaque obstacle · cerceau, objet : 1 m · tapis : 3 m · apnée, remorquage : distance annoncée', K.obs) : ''}</div>`;
 }
 function speedStrip(p, x){
   if (!p || !x || !x.l) return '';
@@ -1319,7 +1337,7 @@ function rcDetail(p, x){   // une ligne par longueur (ses obstacles empilés dan
       <tr class="rc-tot"><td><b>Total</b></td><td><b>${tS(tot)}</b></td><td><b>${tot ? fmtN(p.n * 25 / tot, 2) : '—'}</b></td><td><b>${tS(stT)}</b> <small>/ ${fmtN(sdT, 0)} m</small></td><td><b>${stT ? fmtN(sdT / stT, 2) : '—'}</b></td>
         <td colspan="2">dans les obstacles : <b>${tS(sumO)}</b></td><td>${pen.n ? `pénalités : ${pen.n} × 5 s` : 'aucune pénalité'}</td></tr></tbody></table>
     ${D.pairs.length > 1 ? `<p class="rc-50"><b>Chaque 50 m :</b> ${D.pairs.map(q => `${q.i * 25}→${q.i * 25 + q.d} m : <b>${tS(q.t)}</b> · ${q.v ? fmtN(q.v, 2) : '—'} m/s`).join(' &nbsp;|&nbsp; ')}</p>` : ''}
-    <p class="rc-def">Vitesse de sauveteur = distance ÷ temps, obstacles compris · vitesse de nage = distance nagée ÷ temps de nage (temps de la longueur moins le temps chronométré sur ses obstacles, virages compris) · vitesse dans les obstacles = distance des obstacles ÷ temps passé dedans.</p>`;
+    <p class="rc-def">Vitesse de sauveteur = distance ÷ temps, obstacles compris · vitesse de nage = distance nagée ÷ temps de nage (temps de la longueur moins le temps chronométré sur ses obstacles, virages compris) · vitesse dans les obstacles = distance des obstacles (cerceau et objet lesté : 1 m ; tapis : 3 m ; apnée et remorquage : distance annoncée) ÷ temps passé du début à la fin de chaque obstacle.</p>`;
 }
 const RC_Q = ['Sur quelle(s) longueur(s) ta vitesse baisse-t-elle ? Que se passe-t-il à cet endroit ?',
   'Quel obstacle te prend le plus de temps ? Combien de temps mettrais-tu pour nager la même distance ?',
@@ -2032,8 +2050,21 @@ Object.assign(ACT, {
     if (x.plan && Array.isArray(x.plan.t) && x.plan.t.length) x.plan.t = [];   // plus de déroulement par groupes
     return x; }; }
 /* vitesse de sauveteur (cible du fil rouge) sans test : meilleure vitesse de nage seule de la 1re leçon où l'élève a des passages */
+/* v1.10 : vitesse de nage recalculée sur les passages déjà enregistrés (tout ce qui est hors obstacles ; cerceau, objet = 1 m) */
+function migrateVit(){
+  if (!S || !S.results || S.vitMig >= 2) return; const f = fieldById('vit'); if (!f) return;
+  const first = {}; S.students.forEach(st => { for (let n = 1; n <= S.settings.nbLessons; n++) { const a = vals(Array.from({ length:tries(n) }, (_, j) => rawVal(n, st.id, f, j))); if (a.length) { first[st.id] = { n, old:r10(Math.max(...a), 2) }; break; } } });
+  Object.entries(S.results).forEach(([n, R]) => Object.entries(R || {}).forEach(([sid, r]) => { if (!r || !Array.isArray(r.x)) return;
+    r.x.forEach((x, k) => { if (!x || x.t || !x.l) return; const p = parOfPass(+n, x); if (!p) return;
+      const D = splitData(p, x), sd = vals(D.rows.map(q => q.st != null ? q.sd : null)).reduce((a, c) => a + c, 0), st = vals(D.rows.map(q => q.st)).reduce((a, c) => a + c, 0);
+      if (!st || x.nv === 'ab') return; const v = r10(sd / st, 2); x.sd = r10(sd, 1); x.st = Math.round(st * 10);
+      const a = r.v.vit = Array.isArray(r.v.vit) ? r.v.vit : []; if (a[k] !== v) { a[k] = v; touch(r, 'vit', k); r.s = 0; } }); }));
+  Object.entries(first).forEach(([sid, o]) => { const T = S.targets?.[sid]; if (!T || T.vit !== o.old) return;
+    const a = vals(Array.from({ length:tries(o.n) }, (_, j) => rawVal(o.n, sid, f, j))); if (a.length) T.vit = r10(Math.max(...a), 2); });
+  S.vitMig = 2; save();
+}
 function autoTargets(){
-  if (!S || !S.students) return; const f = fieldById('vit'); if (!f) return; S.targets = S.targets || {}; let ch = false;
+  if (!S || !S.students) return; migrateVit(); const f = fieldById('vit'); if (!f) return; S.targets = S.targets || {}; let ch = false;
   S.students.forEach(st => { const T = S.targets[st.id] = S.targets[st.id] || {}; if (T.vit != null) return;
     for (let n = 1; n <= S.settings.nbLessons; n++) { const a = vals(Array.from({ length:tries(n) }, (_, j) => rawVal(n, st.id, f, j))); if (a.length) { T.vit = r10(Math.max(...a), 2); ch = true; break; } } });
   if (ch) save();

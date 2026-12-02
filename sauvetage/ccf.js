@@ -143,7 +143,7 @@ function unpackBase(a){
 
 /* ---------- Diagnostic : où l'élève perd du temps ----------
    Chaque manque : { c: code, li: longueur (ou null), s: secondes perdues (estimation), a: ateliers conseillés } */
-const OBS_DIST = { cerceau:2, objet:2, tapis:3 };
+const OBS_DIST = { cerceau:1, objet:1, tapis:3 };
 const ISSUES = {
   nv:  { t:'Parcours non terminé', a:['allure'] },
   man: { t:'Obstacle manqué (+5 s)', a:['immersion', 'enchainement'] },
