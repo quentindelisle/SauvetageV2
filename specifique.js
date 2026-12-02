@@ -640,7 +640,7 @@ const _viewHomeEleve = viewHomeEleve;
 viewHomeEleve = function(){
   const h = _viewHomeEleve(); if (!S.students.length) return h.replace('<button class="btn ghost small" data-action="unlock">', '<button class="btn orange" data-action="go" data-view="train">🎯 Mon entraînement</button><button class="btn ghost small" data-action="unlock">');
   const au = LP(curLesson()).au;
-  const tkb = tkMine().length && !planOf(curLesson()).t.length ? `<button class="btn primary sv-big sv-au-b" data-action="go" data-view="tkList">🏊 Travail technique<small>${tkMine().map(t => esc(t.name)).join(' · ')}</small></button>` : '';
+  const tkb = tkMine().length && !planOf(curLesson()).t.length ? `<button class="btn primary sv-big sv-au-b" data-action="go" data-view="tkList">🏊 Travail technique du jour<small>${tkMine().map(t => esc(t.name)).join(' · ')}</small></button>` : '';
   const add = `${planHomeHTML()}${tkb}${au.on ? `<button class="btn orange sv-big sv-au-b" data-action="go" data-view="train">🧭 Temps d'autonomie : ma situation de travail${au.txt ? `<small>${esc(au.txt)}</small>` : ''}</button>` : ''}<div class="btn-row sv-home"><button class="btn primary" data-action="go" data-view="anim">🏊 Parcours du jour</button><button class="btn primary" data-action="go" data-view="pdj">📖 Piliers du jour</button><button class="btn orange" data-action="go" data-view="train">🎯 Mon entraînement</button></div>`;
   const i = h.indexOf('<button class="btn ghost small" data-action="unlock">');
   return i < 0 ? h + add : h.slice(0, i) + add + h.slice(i);
@@ -1402,7 +1402,7 @@ function tkFicheHTML(t, opts = {}){
 /* ---------- enseignant : banque de situations techniques (Préparer le cycle) ---------- */
 PTABS.tech = { n:'Situations techniques', ico:'🏊' };
 PSECT.prep.tabs.push('tech');
-PTABS.svTech = { n:'Travail technique', ico:'🏊' };
+PTABS.svTech = { n:'Travail technique du jour', ico:'🏊' };
 { const T = PSECT.jour.tabs; T.splice(T.indexOf('svAuto'), 0, 'svTech'); }
 function tkCard(t, kind){
   const F = TECH.FAM[t.fam] || {}, n = curLesson(), inL = LP(n).tk.some(x => x.id === t.id || x.src === t.id);
@@ -1426,7 +1426,7 @@ function profTech(){
 function profSvTech(){
   const n = curLesson(), x = LP(n), R = S.tkr?.[n] || {};
   const res = Object.entries(R).flatMap(([sid, L]) => L.map(r => ({ sid, r })));
-  return `<div class="card"><div class="btn-row spread"><div><b>🏊 Travail technique · leçon ${n}</b><div class="muted small">Envoyé aux tablettes avec le QR de la leçon : fiche à lire, minuteur de séries pour le groupe, saisie si vous l'activez.</div></div>
+  return `<div class="card"><div class="btn-row spread"><div><b>🏊 Travail technique du jour · leçon ${n}</b><div class="muted small">Envoyé aux tablettes avec le QR de la leçon : fiche à lire, minuteur de séries pour le groupe, saisie si vous l'activez.</div></div>
       <span class="btn-row">${x.tk.length ? '<button class="btn small" data-action="tkPrintL" data-i="">🖨 Tout imprimer / PDF</button>' : ''}<button class="btn small" data-action="tkAdd">＋ Choisir dans la banque</button><button class="btn small primary" data-action="tkNewL">＋ Créer pour cette leçon</button></span></div></div>
     ${x.tk.length ? x.tk.map((t, i) => `<div class="tk-lrow">${tkFicheHTML(t)}<div class="btn-row tk-lctl"><button class="btn small primary" data-action="tkEditL" data-i="${i}">✎ Modifier</button>
       <button class="btn small ${t.sai ? 'green' : ''}" data-action="tkSai" data-i="${i}">${t.sai ? '✍️ Saisie des élèves : oui' : '✍️ Saisie : non (lecture seule)'}</button>
@@ -1474,7 +1474,7 @@ function viewTkEd(){
   if (!TKE) { UI.view = isProf() ? 'prof' : 'home'; return render(); }
   const d = TKE.d, stu = !!TKE.sit, auto = !!TKE.lesson && !stu, T = TECH.totals(d, ALLURE());
   setTop('🏊 ' + (d.name || 'Situation technique'), stu ? 'J’adapte ma série' : auto ? `Leçon ${TKE.lesson} · enregistrement automatique` : 'Situation de travail technique',
-    auto ? `<button class="btn small" data-action="tkCancel">← Travail technique</button>` : `<button class="btn small" data-action="tkCancel">✕ Annuler</button>`);
+    auto ? `<button class="btn small" data-action="tkCancel">← Travail technique du jour</button>` : `<button class="btn small" data-action="tkCancel">✕ Annuler</button>`);
   $('#main').innerHTML = `<div class="tk-ed1">
     <div class="card"><label class="sv-lbl">Nom<input id="tk-name" maxlength="80" value="${esc(d.name)}" style="width:100%"></label>
       ${stu ? '' : `<div class="sv-eyebrow" style="margin-top:8px">Famille</div><div class="sv-chips">${Object.entries(TECH.FAM).map(([k, F]) => `<button class="chip ${d.fam === k ? 'on' : ''}" data-action="tkFam" data-f="${k}">${F.ico} ${esc(F.n)}</button>`).join('')}</div>`}
@@ -1513,7 +1513,7 @@ function viewTkEd(){
 const tkMine = () => { const x = LP(curLesson()), g = ROOT.grp; return x.tk.filter(t => (!(t.grp || []).length || g == null || t.grp.includes(g))); };
 function viewTkList(){
   const L = UI.tkOnly ? LP(curLesson()).tk.filter(t => t.id === UI.tkOnly) : tkMine();
-  setTop('🏊 Travail technique', lessonLabel(curLesson()), isProf() && UI.profUnlocked ? `<button class="btn small" data-action="tab" data-tab="svTech">← Retour</button>` : homeBtn);
+  setTop('🏊 Travail technique du jour', lessonLabel(curLesson()), isProf() && UI.profUnlocked ? `<button class="btn small" data-action="tab" data-tab="svTech">← Retour</button>` : homeBtn);
   $('#main').innerHTML = L.length ? L.map(t => tkFicheHTML(t, { timer:true, big:true })).join('') : '<div class="card center muted">Pas de travail technique dans cette leçon.</div>';
 }
 function viewTkProj(){
@@ -1632,7 +1632,7 @@ Object.assign(ACT, {
     if (i >= 0) x.tk.splice(i, 1); else { const t = TECH.normalize(tkFind(d.id)); t.src = d.id; t.id = TECH.uid(); t.sai = t.blocs.some(b => b.mesure !== 'aucune'); x.tk.push(t); toast('✓ Ajoutée à la leçon ' + curLesson()); }
     save(); rerender(); },
   tkAdd: () => { const L = [...tkLib(), ...TECH.TEMPLATES.map(TECH.normalize)];
-    const m = modal(`<h2>＋ Travail technique · leçon ${curLesson()}</h2><div class="tk-grid">${L.map(t => `<button class="tk-pick" data-id="${esc(t.id)}" style="--fc:${TECH.FAM[t.fam].c}"><span class="tk-fam">${TECH.FAM[t.fam].ico} ${esc(TECH.FAM[t.fam].n)}</span><b>${esc(t.name)}</b><small>${t.blocs.map(b => esc(TECH.serieTxt(b))).join(' + ')}</small></button>`).join('')}</div>
+    const m = modal(`<h2>＋ Travail technique du jour · leçon ${curLesson()}</h2><div class="tk-grid">${L.map(t => `<button class="tk-pick" data-id="${esc(t.id)}" style="--fc:${TECH.FAM[t.fam].c}"><span class="tk-fam">${TECH.FAM[t.fam].ico} ${esc(TECH.FAM[t.fam].n)}</span><b>${esc(t.name)}</b><small>${t.blocs.map(b => esc(TECH.serieTxt(b))).join(' + ')}</small></button>`).join('')}</div>
       <div class="btn-row spread" style="margin-top:12px"><span></span><button class="btn primary" data-x>Fermer</button></div>`, { wide:true });
     m.querySelector('[data-x]').onclick = () => { closeModal(); rerender(); };
     m.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { ACT.tkToLesson({ id:b.dataset.id }); b.classList.add('on'); }); },
@@ -2044,7 +2044,7 @@ profHub = function(){
   const b = (tab, ico, t, sub, cls = '') => `<button class="hub-btn ${cls}" data-action="tab" data-tab="${tab}"><span class="ico">${ico}</span><b>${t}</b><small>${sub}</small></button>`;
   return `<div class="hub">
     ${b('svPar', '🗺️', 'Parcours du jour', x.par.length ? x.par.map((p, i) => 'P' + (i + 1) + ' ' + esc(p.name)).join(' · ') : 'à choisir dans la bibliothèque ou à créer', x.par.length ? '' : 'hl')}
-    ${b('svTech', '🏊', 'Travail technique', x.tk.length ? x.tk.map(t => esc(t.name)).join(' · ') : 'à créer ou à choisir dans la banque')}
+    ${b('svTech', '🏊', 'Travail technique du jour', x.tk.length ? x.tk.map(t => esc(t.name)).join(' · ') : 'à créer ou à choisir dans la banque')}
     ${b('appel', '✅', 'Faire l\'appel', Object.keys(L.att).length || L.started ? `${pres} présent(s) · ${off} absent(s)/dispensé(s)` : 'à faire avant d\'envoyer la leçon')}
     ${b('qr', '📲', 'Envoyer la leçon', 'QR à scanner sur les tablettes élèves', 'hl')}
     ${b('svPdj', '📖', 'Piliers du jour', x.pil.length ? x.pil.map(id => esc(pilier(id)?.n || id)).join(' · ') : 'à choisir')}
@@ -2058,7 +2058,7 @@ function parDuJour19(){
   const n = curLesson(), x = LP(n), lib = Store.library(), pool = [...lib.user, ...lib.builtins], sel = id => x.par.findIndex(p => p.id === id);
   return `<div class="card"><div class="btn-row spread"><h3 style="margin:0">🗺️ Parcours de la leçon ${n} <small class="muted">(${x.par.length})</small></h3>
       <span class="btn-row">${x.par.length ? `<button class="btn primary" data-action="svAnimDay" data-i="0">▶ Visualiser</button>` : ''}<button class="btn primary" data-action="svNewPar">＋ Créer un parcours</button></span></div>
-    ${x.par.length ? `<div class="sv-grid">${x.par.map((p, i) => `<div class="sv-pcard on" style="--pc:${PCOL[i % PCOL.length]}">${thumb(p)}<b><span class="sv-pn">P${i + 1}</span> ${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}</small></div>`).join('')}</div>`
+    ${x.par.length ? `<div class="sv-grid">${x.par.map((p, i) => `<div class="sv-pcard on" style="--pc:${PCOL[i % PCOL.length]}">${thumb(p)}<b><span class="sv-pn">P${i + 1}</span> ${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}</small><button class="btn small red sv-rm" data-action="svRmPar" data-pid="${esc(p.id)}">🗑 Supprimer de la leçon</button></div>`).join('')}</div>`
       : '<p class="muted"><b>Aucun parcours choisi.</b> Touchez ci-dessous un ou plusieurs parcours de la bibliothèque, ou créez-en un.</p>'}</div>
     <div class="card"><h3 style="margin-top:0">Choisir dans la bibliothèque <small class="muted">· touchez pour ajouter ou retirer</small></h3>
       <div class="sv-grid">${pool.map(p => { const i = sel(p.id); return `<button class="sv-pcard sv-pick ${i >= 0 ? 'on' : ''}" data-action="svParToggle" data-pid="${esc(p.id)}" style="--pc:${i >= 0 ? PCOL[i % PCOL.length] : '#9AA3B5'}">${thumb(p)}<b>${i >= 0 ? `<span class="sv-pn">P${i + 1}</span> ` : ''}${esc(p.name)}</b><small>${p.n * 25} m · ${esc(Store.summary(p))}</small></button>`; }).join('')}</div></div>`;
