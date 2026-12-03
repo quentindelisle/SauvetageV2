@@ -1050,6 +1050,15 @@ function profAfl1(){
       ${['F', 'G'].map(x => `<tr><td>${x === 'F' ? 'Filles' : 'Garçons'}</td>${CCF.T_TXT[x].map(t => `<td>${t}</td>`).join('')}</tr>`).join('')}<tr><td>Points</td>${CCF.DEG_PTS.map(p => `<td>${fmtN(p, 1)} × coef</td>`).join('')}</tr></tbody></table></div>
       <p class="muted" style="margin-bottom:0">Coefficients : P1 × 1 · P2 × 1,5 · P3 × 2. Plus de 2 obstacles manqués : parcours déclassé dans la difficulté inférieure. NV : abandon, mannequin non ramené, voies respiratoires du mannequin toujours immergées.</p></div>`;
 }
+/* import des situations envoyées par fichier (avant la leçon) : plusieurs fichiers d'un coup */
+function sitImportCard(){
+  return `<div class="card sv-imp-sit"><div class="btn-row spread"><div><b>📨 Situations envoyées par fichier</b><div class="muted small">Les élèves envoient leur fichier « …situation….json » depuis 🎯 Mon entraînement (ENT, messagerie, mail). Enregistrez-les puis importez-les ici, même plusieurs d'un coup, avant la leçon.</div></div>
+    <label class="btn primary">📂 Importer les fichiers<input type="file" class="sit-imp" accept=".json,application/json" multiple hidden></label></div></div>`;
+}
+document.addEventListener('change', async e => { if (!e.target.classList || !e.target.classList.contains('sit-imp')) return;
+  const files = [...e.target.files]; e.target.value = ''; let ok = 0, ko = 0;
+  for (const f of files) { try { const o = JSON.parse(await f.text()); if (!o || o.k !== 'sit') throw new Error('pas une situation'); await applyPacket(o); ok++; } catch(err) { ko++; } }
+  toast(`✓ ${ok} situation(s) importée(s)${ko ? ` · ⚠️ ${ko} fichier(s) non reconnu(s)` : ''}`, 4000); rerender(); });
 function profAfl2(){
   const A = afl2(), t = UI.a2t || 'obs', n = UI.a2n || curLesson(), st = sortedStudents();
   let h = `<div class="card"><p class="sv-afl" style="margin:0"><b>AFL2</b> « ${esc(CCF.AFL[2])} »</p>
@@ -1063,6 +1072,7 @@ function profAfl2(){
         ${lvChips('svObs', `data-sid="${s.id}" data-n="${n}"`, o.lv, CCF.AFL2_DEG)}<button class="btn small ${o.c ? '' : 'ghost'}" data-action="svObsC" data-sid="${s.id}" data-n="${n}">${o.c ? '💬 ' + esc(o.c.slice(0, 40)) + (o.c.length > 40 ? '…' : '') : '💬'}</button></div>`; }).join('')}</div></div>`;
   } else if (t === 'sit') {
     const any = st.filter(s => Object.keys(S.sits?.[s.id] || {}).length);
+    h += sitImportCard();
     h += any.length ? any.map(s => `<h3>${band(s.id).replace('class="band"', 'class="band inl"')} ${esc(nameOf(s.id))}</h3>` + Object.values(S.sits[s.id]).sort((a, b) => b.ts - a.ts).map(x => { const e = A.ev[x.id] || {};
         return sitCardHTML(x, 'prof').replace(/<\/div>$/, `<div class="btn-row sv-sit-ev"><b>Appréciation</b>${lvChips('svSitEv', `data-id="${x.id}"`, e.lv, CCF.AFL2_DEG)}<button class="btn small ${e.c ? '' : 'ghost'}" data-action="svSitEvC" data-id="${x.id}">${e.c ? '💬 ' + esc(e.c.slice(0, 50)) + (e.c.length > 50 ? '…' : '') : '💬 Commentaire'}</button>${x.par ? `<button class="btn small ghost" data-action="svSitAnimP" data-sid="${s.id}" data-id="${x.id}">▶ Parcours</button>` : ''}</div></div>`); }).join('')).join('')
       : `<div class="card center"><b>Aucune situation reçue pour l’instant.</b><br><span class="muted">Les élèves l’envoient depuis 🎯 Mon entraînement : fichier (à importer dans 📥 Récupérer les saisies) ou QR à scanner au même endroit.</span><br><button class="btn" data-action="tab" data-tab="recup">📥 Récupérer les saisies</button></div>`;
@@ -1137,6 +1147,7 @@ Object.assign(ACT, {
   svMeReset: () => { ROOT.me = null; save(); rerender(); },
   svSx: d => { const me = meOk(); if (!me) return; me.sx = me.sx === d.v ? undefined : d.v; save(); rerender(); },
   svSitNew: () => { const I = meOk() && myIssues(meOk().sid); newSit(I ? I.list.slice(0, 2).map(pbCode) : []); },
+  svOpenSits: () => { UI.a2t = 'sit'; go('prof', { profTab:'afl2' }); },
   svSitOpen: d => go('sit', { sitId:d.id, sitStep:sitById(d.id) && sitById(d.id).at ? 5 : 1 }),
   svSitDel: async d => { if (await confirmBox('Supprimer cette situation ?', 'Elle sera effacée de cet appareil.', 'Supprimer', true)) { ROOT.sits = sits().filter(s => s.id !== d.id); save(); rerender(); } },
   svStep: d => { UI.sitStep = +d.s; go('sit'); },
@@ -2080,7 +2091,9 @@ PTABS.saisie.n = 'Saisie par l\'enseignant'; if (PTABS.outils) PTABS.outils.n = 
 const _profLecons19 = profLecons;
 profLecons = function(){ return _profLecons19().replace(/<span class="muted">· le jour J, passez plutôt par Mes leçons<\/span>/, ''); };
 const _profMenu19 = profMenu;
-profMenu = function(){ return _profMenu19().replace(/ <span class="muted">· touchez la leçon sur laquelle vous allez<\/span>/, ''); };
+profMenu = function(){ const nb = Object.values(S.sits || {}).reduce((a, o) => a + Object.keys(o || {}).length, 0);
+  return _profMenu19().replace(/ <span class="muted">· touchez la leçon sur laquelle vous allez<\/span>/, '')
+    .replace(/(<button class="sect-btn"[^>]*data-tab="(?:afl1|afl2|resultats)")/, `<div class="card compact sv-menu-sit"><div class="btn-row spread"><span><b>📨 Situations de travail des élèves</b> <small class="muted">· ${nb} reçue(s)</small></span><span class="btn-row"><label class="btn small primary">📂 Importer des fichiers<input type="file" class="sit-imp" accept=".json,application/json" multiple hidden></label><button class="btn small" data-action="svOpenSits">👁 Voir</button></span></div></div>$1`); };
 /* en-tête de la leçon : sans la rangée de numéros de leçons ni les boutons de retour (ils sont en bas à gauche) */
 const _sectHeader19 = sectHeader;
 sectHeader = function(sec){
