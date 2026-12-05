@@ -15,7 +15,7 @@ jobs:
       - name: Envoi sur La Forge
         env:
           FORGE_TOKEN: ${{ secrets.FORGE_TOKEN }}
-          FORGE_PROJECT: ${{ vars.FORGE_PROJECT }}
+          FORGE_PROJECT: n-eps/sauvetage
         run: |
           if [ -z "$FORGE_TOKEN" ] || [ -z "$FORGE_PROJECT" ]; then echo "FORGE_TOKEN ou FORGE_PROJECT manquant"; exit 1; fi
           git push --force "https://oauth2:${FORGE_TOKEN}@forge.apps.education.fr/${FORGE_PROJECT}.git" HEAD:main
