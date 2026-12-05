@@ -1,0 +1,27 @@
+# Copie automatique vers La Forge des communs numériques éducatifs
+# À chaque envoi (push) sur GitHub (branche main), le dépôt est recopié sur La Forge,
+# qui republie alors l'appli sur ses Pages (voir .gitlab-ci.yml).
+# Réglages à faire une seule fois dans GitHub (Settings → Secrets and variables → Actions) :
+#   - secret   FORGE_TOKEN   : jeton d'accès du projet sur La Forge (rôle Maintainer, droit write_repository)
+#   - variable FORGE_PROJECT : chemin du projet sur La Forge, par ex. quentin.delisle/sauvetage
+name: Copie vers La Forge
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Envoi sur La Forge
+        env:
+          FORGE_TOKEN: ${{ secrets.FORGE_TOKEN }}
+          FORGE_PROJECT: ${{ vars.FORGE_PROJECT }}
+        run: |
+          if [ -z "$FORGE_TOKEN" ] || [ -z "$FORGE_PROJECT" ]; then echo "FORGE_TOKEN ou FORGE_PROJECT manquant"; exit 1; fi
+          git push --force "https://oauth2:${FORGE_TOKEN}@forge.apps.education.fr/${FORGE_PROJECT}.git" HEAD:main

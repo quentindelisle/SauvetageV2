@@ -7,6 +7,7 @@ pages:
   script:
     - mkdir .public
     - cp -r ./* .public
+    - rm -rf ".public/Claude outputs" .public/README.md
     - rm -rf public
     - mv .public public
   artifacts:
