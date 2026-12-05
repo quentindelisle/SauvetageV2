@@ -1,0 +1,21 @@
+name: Copie vers La Forge
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Envoi sur La Forge
+        env:
+          FORGE_TOKEN: ${{ secrets.FORGE_TOKEN }}
+          FORGE_PROJECT: ${{ vars.FORGE_PROJECT }}
+        run: |
+          if [ -z "$FORGE_TOKEN" ] || [ -z "$FORGE_PROJECT" ]; then echo "FORGE_TOKEN ou FORGE_PROJECT manquant"; exit 1; fi
+          git push --force "https://oauth2:${FORGE_TOKEN}@forge.apps.education.fr/${FORGE_PROJECT}.git" HEAD:main
