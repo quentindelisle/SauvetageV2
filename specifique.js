@@ -501,7 +501,7 @@ const T = Store.TYPES;
 function openEditor(p, opts = {}){ ED = { draft:Store.clone(p), dirty:!!opts.isNew, toLesson:opts.toLesson || null, back:opts.back || 'parcours', sit:opts.sit || null }; go('editor'); }
 function edNextId(){ return ED.draft.obstacles.flat().reduce((m, o) => Math.max(m, o.id), 0) + 1; }
 function edRange(label, key, o, min, max){ return `<label class="sv-rg"><small>${label}</small><span><input type="range" min="${min}" max="${max}" step="1" value="${o[key]}" data-rg="${key}"><input type="number" min="${min}" max="${max}" step="1" value="${o[key]}" inputmode="numeric" data-rg="${key}"></span></label>`; }
-function edWarn(){ const w = Store.warnings(ED.draft); return w.length ? w.map(x => `<li>${esc(x)}</li>`).join('') : (Store.countObstacles(ED.draft) ? '<li class="sv-ok">Parcours cohérent.</li>' : '<li>Ajoutez des obstacles dans les longueurs.</li>'); }
+function edWarn(){ const w = Store.warnings(ED.draft); if (ED.draft.niv && ED.draft.n !== CCF.EP_LEN) w.unshift(`Parcours de l'épreuve : ${CCF.EP_DIST} m, soit ${CCF.EP_LEN} longueurs (150 m + la longueur du remorquage). Avec ${ED.draft.n} longueurs, le temps sera ramené à ${CCF.EP_DIST} m et aucune note ne sera calculée.`); return w.length ? w.map(x => `<li>${esc(x)}</li>`).join('') : (Store.countObstacles(ED.draft) ? '<li class="sv-ok">Parcours cohérent.</li>' : '<li>Ajoutez des obstacles dans les longueurs.</li>'); }
 function edPreview(){ const cv = $('#ed-schema'); if (cv) Schema.render(cv, ED.draft, { theme:'light' }); const w = $('#ed-warn'); if (w) w.innerHTML = edWarn(); }
 function viewEditor(){
   if (!ED) { UI.view = 'prof'; UI.profTab = 'parcours'; return render(); }
@@ -623,7 +623,7 @@ const _profLecons = profLecons;
 profLecons = function(){ return _profLecons().replace("Nombre d'essais par élève", 'Nombre de passages par élève') + cycleOverview(); };
 const _viewProf = viewProf;
 viewProf = function(){
-  const t = UI.profTab, F = { parcours:profParcours, piliers:profPiliers, svPar:parDuJourHTML, svAuto:profAuto, afl1:profAfl1, afl2:profAfl2, tech:profTech, svTech:profSvTech, svPlan:profPlan }[t];
+  const t = UI.profTab, F = { parcours:profParcours, piliers:profPiliers, svPar:parDuJourHTML, svAuto:profAuto, afl1:profAfl1, afl2:profAfl2, tech:profTech, svTech:profSvTech, svPlan:profPlan, svFait:profFait }[t];
   if (F && sectOf(t)) return sectHeader(sectOf(t)) + F();
   return _viewProf();
 };
@@ -735,7 +735,7 @@ function bestPass(sid, ls){
   let best = null;
   (ls || nonTest()).forEach(n => { for (let k = 0; k < tries(n); k++) { const I = passInfo(n, sid, k); if (!I) continue;
     const sc = I.E.sub8 ?? -1, bs = best ? (best.E.sub8 ?? -1) : -2;
-    if (!best || sc > bs || (sc === bs && (I.E.t150 ?? 1e9) < (best.E.t150 ?? 1e9))) best = I; } });
+    if (!best || sc > bs || (sc === bs && (I.E.tEp ?? 1e9) < (best.E.tEp ?? 1e9))) best = I; } });
   return best;
 }
 function aggIssues(lists){
@@ -767,11 +767,11 @@ const degChip = (d, txt) => `<span class="sv-deg sv-d${d}">Degré ${d}${txt ? ' 
 function baremeHTML(E, sid){
   if (!E) return '';
   const sx = sexOf(sid), N = E.niv ? CCF.NIV[E.niv] : null, rows = [];
-  rows.push(`<div class="sv-bl"><span>Parcours</span><b>${N ? `${N.short}${E.sure ? '' : ' <small class="muted">(estimé)</small>'} · coef ${fmtN(N.coef, 1)}` : 'Entraînement'}</b><small>${N ? esc(N.txt) : 'pas un parcours de l’épreuve : temps ramené à 150 m'}</small></div>`);
+  rows.push(`<div class="sv-bl"><span>Parcours</span><b>${N ? `${N.short}${E.sure ? '' : ' <small class="muted">(estimé)</small>'} · coef ${fmtN(N.coef, 1)}` : 'Entraînement'}</b><small>${N ? esc(N.txt) : `pas un parcours de l’épreuve : temps de ce parcours (${E.dist} m) ramené à ${CCF.EP_DIST} m`}</small></div>`);
   rows.push(`<div class="sv-bl"><span>Temps retenu</span><b>${CCF.fmtT(E.tR)}</b><small>${E.pen.n ? `${CCF.fmtT(E.raw)} + ${E.pen.n} pénalité${E.pen.n > 1 ? 's' : ''} × 5 s` : 'aucune pénalité'}</small></div>`);
-  if (E.est && E.t150 != null) rows.push(`<div class="sv-bl"><span>Sur 150 m</span><b>≈ ${CCF.fmtT(E.t150)}</b><small>estimation à la même allure</small></div>`);
+  if (E.est && E.tEp != null) rows.push(`<div class="sv-bl"><span>Sur ${CCF.EP_DIST} m (épreuve)</span><b>≈ ${CCF.fmtT(E.tEp)}</b><small>${CCF.fmtT(E.tR)} sur ${E.dist} m, à la même allure</small></div>`);
   if (!sx) rows.push(`<div class="sv-bl"><span>Degré du temps</span><b class="muted">F ou G ?</b><small>${isProf() ? 'à indiquer dans Classe & élèves' : 'indique F ou G dans 🎯 Mon entraînement'}</small></div>`);
-  else if (E.tDeg) rows.push(`<div class="sv-bl"><span>Temps (${sx === 'F' ? 'filles' : 'garçons'})</span><b>${degChip(E.tDeg, CCF.T_TXT[sx][E.tDeg - 1])}</b><small>${E.tPts != null ? `${fmtN(CCF.DEG_PTS[E.tDeg - 1], 1)} × coef ${fmtN(E.coef, 1)} = <b>${CCF.fmtP(E.tPts)} pt</b>` : E.est ? 'repère à 150 m' : ''}</small></div>`);
+  else if (E.tDeg) rows.push(`<div class="sv-bl"><span>Temps (${sx === 'F' ? 'filles' : 'garçons'})</span><b>${degChip(E.tDeg, CCF.T_TXT[sx][E.tDeg - 1])}</b><small>${E.tPts != null ? `${fmtN(CCF.DEG_PTS[E.tDeg - 1], 1)} × coef ${fmtN(E.coef, 1)} = <b>${CCF.fmtP(E.tPts)} pt</b>` : E.est ? `repère à ${CCF.EP_DIST} m` : ''}</small></div>`);
   if (E.lecDeg) rows.push(`<div class="sv-bl"><span>Choix et conduite de l’itinéraire</span><b>${degChip(E.lecDeg)}</b><small>${esc(CCF.LEC[E.lecDeg - 1].n)} · <b>${CCF.fmtP(E.lecPts)} pt</b>${E.lecDeg !== E.lecAuto ? ' (enseignant)' : ''}</small></div>`);
   if (N && !E.est) rows.push(`<div class="sv-bl"><span>Déplacement</span><b>${E.dep != null ? CCF.fmtP(E.dep) + ' / 4' : '… / 4'}</b><small>${E.dep != null ? esc(CCF.DEP[CCF.depDeg(E.dep) - 1].n) : 'observé par l’enseignant'}</small></div>`);
   const head = E.nv ? `<div class="sv-nv">⛔ Épreuve non validée : ${esc(CCF.NV[E.nv])}</div>` : E.decl ? `<div class="sv-nv">⚠️ Plus de 2 obstacles manqués : parcours déclassé en ${E.nivEff >= 1 ? CCF.NIV[E.nivEff].short : 'difficulté inférieure'}</div>` : '';
@@ -782,7 +782,7 @@ function baremeHTML(E, sid){
 function passMini(n, sid, k){
   const I = passInfo(n, sid, k); if (!I) return '';
   const E = I.E, top = I.issues[0];
-  return `<div class="sv-mini">${E.niv ? `<span class="pill strong">${CCF.NIV[E.niv].short}${E.sure ? '' : '?'}</span>` : ''}<span class="pill">⏱️ retenu ${CCF.fmtT(E.tR)}${E.est && E.t150 ? ' · ≈ ' + CCF.fmtT(E.t150) + ' / 150 m' : ''}</span>
+  return `<div class="sv-mini">${E.niv ? `<span class="pill strong">${CCF.NIV[E.niv].short}${E.sure ? '' : '?'}</span>` : ''}<span class="pill">⏱️ retenu ${CCF.fmtT(E.tR)}${E.est && E.tEp ? ' · ≈ ' + CCF.fmtT(E.tEp) + ' / ' + CCF.EP_DIST + ' m' : ''}</span>
     ${E.tDeg ? degChip(E.tDeg) : ''}${E.sub8 != null ? `<span class="pill">${CCF.fmtP(E.sub8)} / 8</span>` : ''}${top ? `<span class="muted small">🔍 ${esc(issueTxt(top, I.p).t)}</span>` : ''}
     <button class="btn small" data-action="svAna" data-sid="${sid}" data-n="${n}" data-k="${k}">🔍 Analyse</button></div>${speedStrip(I.p, I.x)}`;
 }
@@ -1134,6 +1134,11 @@ exportExcel = function(){
       const a4 = [['Nom', 'Prénom', 'Leçon', 'Situation', 'Répétition', 'Distance (m)', 'Temps (s)', 'Coups de bras', 'Indice de nage']];
       Object.entries(S.tkr || {}).forEach(([n, byS]) => list.forEach(s => (byS[s.id] || []).forEach(r => r.reps.forEach((q, j) => a4.push([s.nom || s.disp || '', s.prenom || '', +n, r.nm || '', j + 1, q[0] || '', q[1] != null ? q[1] / 10 : '', q[2] ?? '', q[1] != null && q[2] != null && q[0] ? r10(TECH.indice(q[0], q[1] / 10, q[2]), 1) : ''])))));
       if (a4.length > 1) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a4), 'Travail technique');
+      const a5 = [['Nom', 'Prénom', 'Leçon', 'Exercices cochés', 'Exercices de la leçon', 'Ce que l’élève a fait']];
+      for (let n = 1; n <= S.settings.nbLessons; n++) { const I = faitItems(n); if (!I.length) continue;
+        list.forEach(s => { const F = faitOf(n, s.id), L = I.filter(c => F[c]); if (!L.length && isOff(attOf(n, s.id))) return;
+          a5.push([s.nom || s.disp || '', s.prenom || '', n, L.length, I.length, L.map(c => { const A = faitInfo(c, n); return A.n + (A.sub ? ' · ' + A.sub : ''); }).join(' ; ')]); }); }
+      if (a5.length > 1) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a5), 'Ce qu’ils ont fait');
     } catch(e){ console.warn(e); }
     return w.call(XLSX, wb, name, o);
   };
@@ -1373,7 +1378,7 @@ function rcPass(n, s, k){
   const E = I.E, sx = sexOf(s.id), w = I.x.st ? I.x.sd / (I.x.st / 10) : null, tg = targetOf(s.id, fieldById('vit'));
   return { I, html:`<div class="rc-pass"><h3>Passage ${k + 1} · ${esc(I.p.name)} <small>${I.p.n * 25} m · ${esc(Store.summary(I.p))}</small></h3>
     <p>Temps : <b>${CCF.fmtT(E.raw)}</b>${E.pen.n ? ` + ${E.pen.n} pénalité${E.pen.n > 1 ? 's' : ''} × 5 s = <b>${CCF.fmtT(E.tR)}</b>` : ' · aucune pénalité'}
-      ${E.est && E.t150 != null ? ` · ≈ ${CCF.fmtT(E.t150)} sur 150 m` : ''}${sx && E.tDeg ? ` · <b>Degré ${E.tDeg}</b> du temps` : ''}${E.nv ? ` · ⛔ ${esc(CCF.NV[E.nv])}` : ''}</p>
+      ${E.est && E.tEp != null ? ` · ≈ ${CCF.fmtT(E.tEp)} sur ${CCF.EP_DIST} m` : ''}${sx && E.tDeg ? ` · <b>Degré ${E.tDeg}</b> du temps` : ''}${E.nv ? ` · ⛔ ${esc(CCF.NV[E.nv])}` : ''}</p>
     ${speeds3HTML(I.p, I.x, tg)}
     ${rcDetail(I.p, I.x)}
     ${rcPilier(n, s.id, k, X)}
@@ -1915,7 +1920,85 @@ Object.assign(ACT, {
 /* =====================================================================
    12. Affichage : vues ajoutées au socle
    ===================================================================== */
-const VIEWS = { chrono:viewChrono, anim:viewAnim, pdj:viewPdj, editor:viewEditor, train:viewTrain, sit:viewSit, sitSend:viewSitSend, tkEd:viewTkEd, tkList:viewTkList, tkProj:viewTkProj };
+/* =====================================================================
+   22. ☑️ Ce qu'ils ont fait : en fin de leçon, chaque élève coche ce qu'il a réellement fait
+       (temps d'autonomie, travail technique, parcours…) — tablette élève ou tablette enseignant.
+       Stocké dans la fiche de la leçon (r.v['F:code'] = 1 / 0) : repart avec « 📤 Envoyer mes saisies ».
+   ===================================================================== */
+function faitItems(n){
+  const x = LP(n), P = planOf(n), out = [], seen = new Set();
+  const add = c => { if (!c || seen.has(c)) return; seen.add(c); out.push(c); };
+  const techAdd = t => add('tech:' + t.id);   // une case par situation technique
+  const expand = c => { const [k, id] = String(c).split(':');
+    if (k === 'tech' && !id && x.tk.length) return x.tk.forEach(t => techAdd(t));
+    if (k === 'tech' && id) { const t = x.tk.find(q => q.id === id); if (t) return techAdd(t); }
+    if (k === 'par' && !id && x.par.length) return x.par.forEach(p => add('par:' + p.id));
+    add(c); };
+  if (P.t.length) P.t.forEach(t => t.g.forEach(expand));
+  else { if (isTest(n)) add('test'); else x.par.forEach(p => add('par:' + p.id)); x.tk.forEach(techAdd); if (x.au.on) add('auto'); }
+  return out;
+}
+function faitInfo(c, n){
+  const [k, id, bi] = String(c).split(':'), A = actInfo(k + (id ? ':' + id : ''), n);
+  if (k === 'tech' && bi != null) { const t = LP(n).tk.find(q => q.id === id), B = t && t.blocs && t.blocs[+bi];
+    let d = ''; try { d = B ? `${TECH.serieTxt(B)} · ${TECH.actionTxt(B)}` : ''; } catch(e){}
+    return { ...A, sub:`${t ? t.name + ' · ' : ''}${+bi + 1}. ${d}` }; }
+  return A;
+}
+/* une case par exercice (clé « F:code » = 1 coché / 0 décoché) : à la fusion des tablettes, la coche la plus récente gagne, exercice par exercice */
+const faitOf = (n, sid) => { const V = res(n, sid)?.v || {}, o = {}; Object.keys(V).forEach(k => { if (k.startsWith('F:') && V[k] === 1) o[k.slice(2)] = 1; }); return o; };
+const faitNb = (n, sid) => Object.keys(faitOf(n, sid)).length;
+function faitHint(c, n, sid){   // ce que l'appli a déjà enregistré pour cet exercice
+  const [k, id] = String(c).split(':'), r = res(n, sid); if (!r || !Array.isArray(r.x)) return '';
+  const m = k === 'test' ? r.x.filter(x => x && x.t).length : k === 'par' ? r.x.filter(x => x && x.p === id).length : 0;
+  return m ? `⏱ ${m} passage${m > 1 ? 's' : ''}` : '';
+}
+function setFait(n, sid, codes, v){
+  setRes(n, sid, r => codes.forEach(c => { r.v['F:' + c] = v ? 1 : 0; touch(r, 'F:' + c); }));
+}
+function faitGrid(n, list, prof){
+  const I = faitItems(n);
+  if (!I.length) return `<div class="card center muted">Aucun exercice programmé dans cette leçon (déroulé, parcours, travail technique ou temps d'autonomie).</div>`;
+  if (!list.length) return `<div class="card center muted">Aucun élève.</div>`;
+  const head = I.map(c => { const A = faitInfo(c, n); return `<th class="fa-h" style="--ac:${A.c}"><span>${A.ico}</span><b>${esc(A.n)}</b>${A.sub ? `<small>${esc(A.sub)}</small>` : ''}</th>`; }).join('');
+  const rows = list.map(s => { const F = faitOf(n, s.id), all = I.every(c => F[c]), a = attOf(n, s.id);
+    return `<tr><td class="nm fa-nm">${band(s.id)}<span>${esc(nameOf(s.id))}${a ? ` <span class="tag ${ATT[a].cls}">${ATT[a].n}</span>` : ''}</span><button class="btn small ${all ? 'green' : 'ghost'}" data-action="faAll" data-sid="${s.id}">${all ? '✓ Tout' : 'Tout'}</button></td>
+      ${I.map(c => { const h = faitHint(c, n, s.id); return `<td class="fa-c"><button class="fa-b ${F[c] ? 'on' : ''}" data-action="faTog" data-sid="${s.id}" data-c="${esc(c)}" aria-pressed="${F[c] ? 'true' : 'false'}">${F[c] ? '✓' : ''}</button>${h ? `<small>${h}</small>` : ''}</td>`; }).join('')}</tr>`; }).join('');
+  const foot = prof ? `<tr class="fa-tot"><td><b>Ont fait</b></td>${I.map(c => { const k = list.filter(s => faitOf(n, s.id)[c]).length; return `<td class="fa-c"><b>${k}/${list.length}</b></td>`; }).join('')}</tr>` : '';
+  return `<div class="card scroll-x"><table class="tbl fa-tbl"><thead><tr><th>Élève</th>${head}</tr></thead><tbody>${rows}${foot}</tbody></table></div>`;
+}
+function viewFait(){
+  const n = curLesson(), g = ROOT.grp != null && ROOT.grp < nbGroups() ? ROOT.grp : null;
+  const list = sortedStudents().filter(s => !isOff(attOf(n, s.id)) && (g == null || (s.grp || 0) === g));
+  setTop('☑️ Ce que j\'ai fait', lessonLabel(n), backBtn());
+  $('#main').innerHTML = `<div class="card fa-intro"><b>Fin de la ${LECON} : chacun coche ce qu'il a <u>réellement</u> fait.</b>
+      <div class="muted">Touchez une case pour la cocher ou la décocher. Ensuite : Accueil → 📤 Envoyer mes saisies.</div></div>
+    ${groupChips(g)}${faitGrid(n, list, false)}
+    <div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-action="go" data-view="home">✓ Terminé</button>${isProf() ? '' : '<button class="btn" data-action="go" data-view="send">📤 Envoyer mes saisies</button>'}</div>`;
+}
+PTABS.svFait = { n:'Ce qu\'ils ont fait', ico:'☑️' };   // placé avant « Récupérer » dans PSECT.jour.tabs (§ fin du fichier)
+function profFait(){
+  const n = curLesson(), I = faitItems(n), list = sortedStudents().filter(s => !isOff(attOf(n, s.id)) && (UI.faG == null || (s.grp || 0) === UI.faG));
+  const none = list.filter(s => !faitNb(n, s.id));
+  return `<div class="card"><b>☑️ Ce qu'ils ont réellement fait · ${lessonLabel(n)}</b>
+      <div class="muted small">En fin de leçon, les élèves cochent sur leur tablette (Accueil → ☑️ Ce que j'ai fait) ; les coches arrivent ici avec « 📥 Récupérer les saisies ». Vous pouvez aussi cocher directement ici. ⏱ = passages chronométrés déjà enregistrés.</div>
+      ${I.length && none.length ? `<div class="muted small" style="margin-top:6px">Rien coché : ${none.map(s => esc(nameOf(s.id))).join(', ')}</div>` : ''}</div>
+    ${groupChips(UI.faG ?? null, 'faG')}${faitGrid(n, list, true)}` + flowNext('recup', '📥 Suivant : récupérer les saisies');
+}
+const _viewHomeEleveFa = viewHomeEleve;
+viewHomeEleve = function(){
+  const h = _viewHomeEleveFa(); if (!S.students.length || !faitItems(curLesson()).length) return h;
+  const add = `<button class="btn green sv-big sv-au-b" data-action="go" data-view="fait">☑️ Fin de ${LECON} : ce que j'ai fait<small>cocher ce que chacun a réellement fait, puis 📤 Envoyer mes saisies</small></button>`;
+  const i = h.indexOf('<button class="btn ghost small" data-action="unlock">');
+  return i < 0 ? h + add : h.slice(0, i) + add + h.slice(i);
+};
+Object.assign(ACT, {
+  faTog: d => { const n = curLesson(), on = !!faitOf(n, d.sid)[d.c]; setFait(n, d.sid, [d.c], !on); rerender(); },
+  faAll: d => { const n = curLesson(), I = faitItems(n), F = faitOf(n, d.sid), all = I.every(c => F[c]); setFait(n, d.sid, I, !all); rerender(); },
+  faG: d => { UI.faG = d.g === '' ? null : +d.g; rerender(); },
+});
+
+const VIEWS = { fait:viewFait, chrono:viewChrono, anim:viewAnim, pdj:viewPdj, editor:viewEditor, train:viewTrain, sit:viewSit, sitSend:viewSitSend, tkEd:viewTkEd, tkList:viewTkList, tkProj:viewTkProj };
 const _render = render;
 render = function(){
   THUMBS = {};
@@ -2086,7 +2169,7 @@ PSECT.prep.tabs = ['classe', 'lecons', 'piliers', 'parcours'];
 Object.defineProperty(PSECT.prep, 'sub', { value:'Classe et élèves · nombre de leçons · piliers · bibliothèque de parcours', writable:true });
 PTABS.lecons.n = 'Nombre de leçons'; PTABS.piliers.n = 'Piliers';
 /* Ma leçon : seulement ce qui sert le jour J */
-PSECT.jour.tabs = ['hub', 'svPar', 'svTech', 'appel', 'qr', 'svPdj', 'saisie', 'outils', 'recup', 'fin'];
+PSECT.jour.tabs = ['hub', 'svPar', 'svTech', 'appel', 'qr', 'svPdj', 'saisie', 'outils', 'svFait', 'recup', 'fin'];
 PTABS.saisie.n = 'Saisie par l\'enseignant'; if (PTABS.outils) PTABS.outils.n = 'Outils de leçon'; PTABS.fin.n = 'Bilan de leçon'; PTABS.qr.n = 'Envoyer la leçon'; PTABS.hub.n = 'La leçon';
 const _profLecons19 = profLecons;
 profLecons = function(){ return _profLecons19().replace(/<span class="muted">· le jour J, passez plutôt par Mes leçons<\/span>/, ''); };
@@ -2113,6 +2196,7 @@ profHub = function(){
     ${b('svPdj', '📖', 'Piliers du jour', x.pil.length ? x.pil.map(id => esc(pilier(id)?.n || id)).join(' · ') : 'à choisir')}
     ${b('saisie', '✍️', 'Saisie par l\'enseignant', 'saisir pour un élève sur cette tablette')}
     ${tabOK('outils') ? b('outils', '⏱', 'Outils de leçon', Object.keys(TOOLS_ON).map(k => TOOL_DEFS[k] ? TOOL_DEFS[k].n.toLowerCase() : '').filter(Boolean).slice(0, 4).join(' · ')) : ''}
+    ${faitItems(n).length ? b('svFait', '☑️', 'Ce qu\'ils ont fait', `${S.students.filter(s => !isOff(attOf(n, s.id)) && faitNb(n, s.id)).length}/${pres} élève(s) ont coché · en fin de leçon`) : ''}
     ${b('recup', '📥', 'Récupérer les saisies', `${got}/${pres} fiche(s) reçue(s) · scanner les tablettes`, 'hl')}
     ${b('fin', '🏁', 'Bilan de leçon', L.done ? '✅ terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') : 'récap élèves · fil bleu · terminer la leçon', L.done ? 'okb' : '')}</div>`;
 };

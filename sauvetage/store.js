@@ -33,27 +33,30 @@ function validNiv(v){ v = parseInt(v, 10); return v >= 1 && v <= 3 ? v : 0; }
 
 /* ---------- Parcours intégrés (modèles) ---------- */
 const BUILTIN_RAW = [
-  /* ----- Épreuve (CCF) : 150 m, modèles à adapter au bassin ----- */
-  {id:'BCCFP1', ts:1796000000003, name:'CCF · P1 — 4 obstacles + petit mannequin 10 m', data:{nbLongueurs:6, niv:1, mq:'petit', obstacles:{1:[],
+  /* ----- Épreuve (CCF) : 175 m = 150 m de parcours + 1 longueur de remorquage (7 longueurs), modèles à adapter au bassin ----- */
+  {id:'BCCFP1', ts:1796000000003, name:'CCF · P1 — 4 obstacles + petit mannequin 10 m', data:{nbLongueurs:7, niv:1, mq:'petit', obstacles:{1:[],
     2:[{id:1,type:'cerceau',dist:12}],
     3:[{id:2,type:'apnee',dist:0,depl:8}],
     4:[{id:3,type:'objet',dist:12}],
     5:[{id:4,type:'cerceau',dist:14}],
-    6:[{id:5,type:'mannequin',dist:15,remorque:10}]}}},
-  {id:'BCCFP2', ts:1796000000002, name:'CCF · P2 — 6 obstacles + petit mannequin 20 m', data:{nbLongueurs:6, niv:2, mq:'petit', obstacles:{
+    6:[],
+    7:[{id:5,type:'mannequin',dist:15,remorque:10}]}}},
+  {id:'BCCFP2', ts:1796000000002, name:'CCF · P2 — 6 obstacles + petit mannequin 20 m', data:{nbLongueurs:7, niv:2, mq:'petit', obstacles:{
     1:[{id:1,type:'cerceau',dist:12}],
     2:[{id:2,type:'apnee',dist:0,depl:10}],
     3:[{id:3,type:'cerceau',dist:8},{id:4,type:'cerceau',dist:17}],
     4:[{id:5,type:'tapis',dist:12}],
     5:[{id:6,type:'objet',dist:12}],
-    6:[{id:7,type:'mannequin',dist:5,remorque:20}]}}},
-  {id:'BCCFP3', ts:1796000000001, name:'CCF · P3 — 6 obstacles + grand mannequin 25 m', data:{nbLongueurs:6, niv:3, mq:'grand', obstacles:{
+    6:[],
+    7:[{id:7,type:'mannequin',dist:5,remorque:20}]}}},
+  {id:'BCCFP3', ts:1796000000001, name:'CCF · P3 — 6 obstacles + grand mannequin 25 m', data:{nbLongueurs:7, niv:3, mq:'grand', obstacles:{
     1:[{id:1,type:'cerceau',dist:10},{id:2,type:'cerceau',dist:18}],
     2:[{id:3,type:'apnee',dist:0,depl:12}],
     3:[{id:4,type:'tapis',dist:8},{id:5,type:'objet',dist:18}],
     4:[{id:6,type:'apnee',dist:5,depl:12}],
     5:[],
-    6:[{id:7,type:'mannequin',dist:0,remorque:25}]}}},
+    6:[],
+    7:[{id:7,type:'mannequin',dist:0,remorque:25}]}}},
   /* ----- 100 m (4 longueurs) — difficulté croissante ----- */
   {id:'B100N1', ts:1791158400000, name:'100 m · 1 — Découverte', data:{nbLongueurs:4, obstacles:{1:[],
     2:[{id:1,type:'cerceau',dist:12}],

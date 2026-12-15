@@ -453,3 +453,16 @@ body.has-navbl main{padding-bottom:84px}
 .sv-wh-in span.maj i{height:30px;width:3px;background:#0A1633}
 .sv-wh-in em{font-style:normal;font-weight:800;font-size:13px;color:#0A1633;margin-top:2px}
 .sv-wh-c{position:absolute;left:calc(50% - 2px);top:0;width:4px;height:38px;background:#E8403B;border-radius:2px;pointer-events:none}
+
+/* ☑️ Ce qu'ils ont fait (fin de leçon) */
+.fa-intro u{text-decoration-thickness:3px}
+.fa-tbl th.fa-h{border-top:6px solid var(--ac,#0062C4);vertical-align:bottom;min-width:110px}
+.fa-tbl th.fa-h span{display:block;font-size:22px} .fa-tbl th.fa-h b{display:block;font-size:15px} .fa-tbl th.fa-h small{display:block;font-weight:600;font-size:12px;opacity:.85}
+.fa-tbl td.fa-c{text-align:center}
+.fa-tbl td.fa-c small{display:block;color:var(--grey);font-size:12px;font-weight:700}
+.fa-b{width:56px;height:56px;border-radius:12px;border:3px solid var(--line);background:#fff;font-size:30px;font-weight:900;color:#fff;line-height:1}
+.fa-b.on{background:var(--green);border-color:var(--green)}
+.fa-tot td{background:#F4F7FC}
+.fa-tbl td.fa-nm{white-space:nowrap} .fa-tbl td.fa-nm>span{margin-right:8px} .fa-tbl td.fa-nm .btn{vertical-align:middle}
+.fa-tbl th.fa-h{max-width:200px}
+.fa-tbl th.fa-h small{white-space:normal}

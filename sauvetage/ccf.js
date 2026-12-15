@@ -15,11 +15,14 @@ const AFL = {
 
 /* ---------- Parcours de l'épreuve ---------- */
 const NIV = {
-  1: { n:'Parcours 1', short:'P1', coef:1,   obs:4, rem:10, mq:'petit', txt:'150 m · 4 obstacles + remorquage du petit mannequin sur 10 m' },
-  2: { n:'Parcours 2', short:'P2', coef:1.5, obs:6, rem:20, mq:'petit', txt:'150 m · 6 obstacles + remorquage du petit mannequin sur 20 m' },
-  3: { n:'Parcours 3', short:'P3', coef:2,   obs:6, rem:25, mq:'grand', txt:'150 m · 6 obstacles + remorquage du grand mannequin sur 25 m' },
+  1: { n:'Parcours 1', short:'P1', coef:1,   obs:4, rem:10, mq:'petit', txt:'175 m · 150 m avec 4 obstacles + remorquage du petit mannequin sur 10 m' },
+  2: { n:'Parcours 2', short:'P2', coef:1.5, obs:6, rem:20, mq:'petit', txt:'175 m · 150 m avec 6 obstacles + remorquage du petit mannequin sur 20 m' },
+  3: { n:'Parcours 3', short:'P3', coef:2,   obs:6, rem:25, mq:'grand', txt:'175 m · 150 m avec 6 obstacles + remorquage du grand mannequin sur 25 m' },
 };
 const PEN = 5;              // secondes par pénalité (cumulatives)
+/* Distance de l'épreuve finale : 150 m de parcours + la longueur du remorquage = 175 m (7 longueurs).
+   Les temps des leçons sont ramenés à cette distance avant d'être comparés aux degrés du temps. */
+const EP_DIST = 175, EP_LEN = EP_DIST / 25;
 const DEG_PTS = [0.5, 1, 1.5, 2];   // points du degré 1 → 4, avant coefficient
 
 /* Temps Parcours estimé (bornes basses des degrés 1, 2, 3, en secondes) */
@@ -76,7 +79,7 @@ const flat = p => { const L = []; p.obstacles.forEach((arr, li) => arr.slice().s
 function guessNiv(p){
   if (!p) return null;
   if (p.niv) return { niv:+p.niv, sure:true };
-  if (p.n !== 6) return null;
+  if (p.n !== EP_LEN) return null;
   const L = flat(p), mq = L.filter(x => x.o.type === 'mannequin'), nObs = L.length - mq.length;
   if (!mq.length) return null;
   const rem = Math.max(...mq.map(x => plannedOf(x.o)));
@@ -102,17 +105,17 @@ const NV = { ab:'Abandon', nr:'Mannequin non ramené', vi:'Voies respiratoires d
    p : parcours · x : détail du passage (l, o, dd, sd, st, pe, nv) · raw : temps chrono (s) · reg : effort mal réparti */
 function base(p, x, raw, reg){
   if (!p || !x || raw == null) return null;
-  const g = guessNiv(p), pen = penOf(x.pe), dist = p.n * 25, tR = raw + pen.sec, est = dist !== 150;
+  const g = guessNiv(p), pen = penOf(x.pe), dist = p.n * 25, tR = raw + pen.sec, est = dist !== EP_DIST, tEp = est ? (dist >= 100 ? tR * EP_DIST / dist : null) : tR;
   const L = flat(p), regul = L.some((q, i) => (q.o.type === 'apnee' || q.o.type === 'mannequin') && x.dd && x.dd[i] != null && x.dd[i] < plannedOf(q.o));
-  return { niv:g ? g.niv : null, sure:!!(g && g.sure), pen, raw, tR, dist, est, t150:est ? (dist >= 100 ? tR * 150 / dist : null) : tR, nv:x.nv || null, regul, reg:!!reg };
+  return { niv:g ? g.niv : null, sure:!!(g && g.sure), pen, raw, tR, dist, est, tEp, t150:tEp, nv:x.nv || null, regul, reg:!!reg };   // t150 : ancien nom gardé
 }
 /* o : { sx:'F'|'G', dep: déplacement 0–4, lec: degré « choix et conduite » imposé par l'enseignant } */
 function score(B, o = {}){
   if (!B) return null;
   const E = Object.assign({}, B, { dep:o.dep ?? null });
-  E.tDeg = E.t150 == null ? null : timeDeg(E.t150, o.sx);
+  E.tDeg = E.tEp == null ? null : timeDeg(E.tEp, o.sx);
   E.next = E.tDeg ? nextTime(E.tDeg, o.sx) : null;
-  E.gap = E.next != null ? Math.max(0.1, E.t150 - E.next) * (E.est ? E.dist / 150 : 1) : null;   // secondes à gagner sur CE parcours
+  E.gap = E.next != null ? Math.max(0.1, E.tEp - E.next) * (E.est ? E.dist / EP_DIST : 1) : null;   // secondes à gagner sur CE parcours
   if (!E.niv || E.est) return E;                               // pas de note hors parcours de l'épreuve
   E.decl = E.pen.m > 2;
   E.nivEff = E.decl ? E.niv - 1 : E.niv;
@@ -137,8 +140,8 @@ const packBase = B => [B.niv || 0, B.sure ? 1 : 0, r1(B.raw), B.pen.m, B.pen.s, 
 function unpackBase(a){
   if (!Array.isArray(a)) return null;
   const pen = { m:a[3], s:a[4], p:a[5], v:a[6] }; pen.n = pen.m + pen.s + pen.p + pen.v; pen.sec = pen.n * PEN;
-  const raw = a[2], dist = a[7], tR = raw + pen.sec, est = dist !== 150;
-  return { niv:a[0] || null, sure:!!a[1], pen, raw, tR, dist, est, t150:est ? (dist >= 100 ? tR * 150 / dist : null) : tR, nv:NVK[a[8]] || null, regul:!!a[9], reg:!!a[10] };
+  const raw = a[2], dist = a[7], tR = raw + pen.sec, est = dist !== EP_DIST, tEp = est ? (dist >= 100 ? tR * EP_DIST / dist : null) : tR;
+  return { niv:a[0] || null, sure:!!a[1], pen, raw, tR, dist, est, tEp, t150:tEp, nv:NVK[a[8]] || null, regul:!!a[9], reg:!!a[10] };
 }
 
 /* ---------- Diagnostic : où l'élève perd du temps ----------
@@ -222,6 +225,6 @@ const fmtT = s => { if (s == null || !isFinite(s)) return '—'; s = Math.max(0,
   return `${m}'${String(Math.floor(r)).padStart(2, '0')}${r % 1 >= 0.05 ? ',' + Math.floor((r % 1) * 10 + 1e-6) : ''}`; };
 const fmtP = v => v == null ? '—' : String(Math.round(v * 100) / 100).replace('.', ',');
 
-return { AFL, NIV, PEN, DEG_PTS, T_THR, T_TXT, LEC, DEP, depDeg, AFL2_DEG, AFL3_DEG, AFL2_TXT, RANGES, ISSUES, NV,
+return { AFL, NIV, PEN, EP_DIST, EP_LEN, DEG_PTS, T_THR, T_TXT, LEC, DEP, depDeg, AFL2_DEG, AFL3_DEG, AFL2_TXT, RANGES, ISSUES, NV,
   timeDeg, nextTime, aflPropose, guessNiv, plannedOf, flat, penOf, base, score, evalPassage, packBase, unpackBase, diagnose, packIssue, unpackIssue, fmtT, fmtP };
 })();
