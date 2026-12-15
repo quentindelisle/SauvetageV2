@@ -1134,10 +1134,10 @@ exportExcel = function(){
       const a4 = [['Nom', 'Prénom', 'Leçon', 'Situation', 'Répétition', 'Distance (m)', 'Temps (s)', 'Coups de bras', 'Indice de nage']];
       Object.entries(S.tkr || {}).forEach(([n, byS]) => list.forEach(s => (byS[s.id] || []).forEach(r => r.reps.forEach((q, j) => a4.push([s.nom || s.disp || '', s.prenom || '', +n, r.nm || '', j + 1, q[0] || '', q[1] != null ? q[1] / 10 : '', q[2] ?? '', q[1] != null && q[2] != null && q[0] ? r10(TECH.indice(q[0], q[1] / 10, q[2]), 1) : ''])))));
       if (a4.length > 1) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a4), 'Travail technique');
-      const a5 = [['Nom', 'Prénom', 'Leçon', 'Exercices cochés', 'Exercices de la leçon', 'Ce que l’élève a fait']];
+      const a5 = [['Nom', 'Prénom', 'Leçon', 'Situation', 'Exercice', 'Réalisé']];
       for (let n = 1; n <= S.settings.nbLessons; n++) { const I = faitItems(n); if (!I.length) continue;
-        list.forEach(s => { const F = faitOf(n, s.id), L = I.filter(c => F[c]); if (!L.length && isOff(attOf(n, s.id))) return;
-          a5.push([s.nom || s.disp || '', s.prenom || '', n, L.length, I.length, L.map(c => { const A = faitInfo(c, n); return A.n + (A.sub ? ' · ' + A.sub : ''); }).join(' ; ')]); }); }
+        list.forEach(s => { const F = faitOf(n, s.id); if (!Object.keys(F).length && isOff(attOf(n, s.id))) return;
+          I.forEach(c => { const A = faitInfo(c, n); a5.push([s.nom || s.disp || '', s.prenom || '', n, A.sit.replace(/^\S+ /, ''), A.ex, F[c] ? FAIT_LV[F[c]].n : 'Pas fait']); }); }); }
       if (a5.length > 1) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a5), 'Ce qu’ils ont fait');
     } catch(e){ console.warn(e); }
     return w.call(XLSX, wb, name, o);
@@ -1921,80 +1921,94 @@ Object.assign(ACT, {
    12. Affichage : vues ajoutées au socle
    ===================================================================== */
 /* =====================================================================
-   22. ☑️ Ce qu'ils ont fait : en fin de leçon, chaque élève coche ce qu'il a réellement fait
-       (temps d'autonomie, travail technique, parcours…) — tablette élève ou tablette enseignant.
-       Stocké dans la fiche de la leçon (r.v['F:code'] = 1 / 0) : repart avec « 📤 Envoyer mes saisies ».
+   22. ☑️ Ce qu'ils ont fait : en fin de leçon, chaque élève indique où il en est
+       de chaque exercice du travail technique (un exercice = un bloc de la situation) :
+       Terminé · Presque terminé · À moitié fait · Commencé (rien = pas fait).
+       Sur tablette élève ou tablette enseignant. Stocké dans la fiche de la leçon :
+       r.v['F:code'] = 0…4 (une case par exercice : à la fusion, la plus récente gagne) ;
+       repart avec « 📤 Envoyer mes saisies ».
    ===================================================================== */
+const FAIT_LV = [null,
+  { n:'Commencé', s:'Commencé', c:'#E8403B' },
+  { n:'À moitié fait', s:'À moitié', c:'#F59A1B' },
+  { n:'Presque terminé', s:'Presque', c:'#86C232' },
+  { n:'Terminé', s:'Terminé', c:'#1FA24A' }];
+const FAIT_ORDER = [4, 3, 2, 1];
 function faitItems(n){
-  const x = LP(n), P = planOf(n), out = [], seen = new Set();
-  const add = c => { if (!c || seen.has(c)) return; seen.add(c); out.push(c); };
-  const techAdd = t => add('tech:' + t.id);   // une case par situation technique
-  const expand = c => { const [k, id] = String(c).split(':');
-    if (k === 'tech' && !id && x.tk.length) return x.tk.forEach(t => techAdd(t));
-    if (k === 'tech' && id) { const t = x.tk.find(q => q.id === id); if (t) return techAdd(t); }
-    if (k === 'par' && !id && x.par.length) return x.par.forEach(p => add('par:' + p.id));
-    add(c); };
-  if (P.t.length) P.t.forEach(t => t.g.forEach(expand));
-  else { if (isTest(n)) add('test'); else x.par.forEach(p => add('par:' + p.id)); x.tk.forEach(techAdd); if (x.au.on) add('auto'); }
+  const x = LP(n), out = [];
+  x.tk.forEach(t => { const B = t.blocs || []; if (B.length > 1) B.forEach((_, bi) => out.push('tech:' + t.id + ':' + bi)); else out.push('tech:' + t.id); });
+  if (x.au.on) out.push('auto');
   return out;
 }
+/* libellé d'un exercice : { sit: nom de la situation, ex: l'exercice en toutes lettres } */
 function faitInfo(c, n){
-  const [k, id, bi] = String(c).split(':'), A = actInfo(k + (id ? ':' + id : ''), n);
-  if (k === 'tech' && bi != null) { const t = LP(n).tk.find(q => q.id === id), B = t && t.blocs && t.blocs[+bi];
-    let d = ''; try { d = B ? `${TECH.serieTxt(B)} · ${TECH.actionTxt(B)}` : ''; } catch(e){}
-    return { ...A, sub:`${t ? t.name + ' · ' : ''}${+bi + 1}. ${d}` }; }
-  return A;
+  const [k, id, bi] = String(c).split(':');
+  if (k === 'auto') return { sit:'🧭 Temps d\'autonomie', ex:'Ma situation de travail', n:'Temps d\'autonomie', sub:'' };
+  const t = LP(n).tk.find(q => q.id === id); if (!t) return { sit:'🏊 Travail technique', ex:'(situation retirée)', n:'Travail technique', sub:'' };
+  const B = (t.blocs || [])[bi != null ? +bi : 0]; let d = '';
+  try { d = B ? `${TECH.serieTxt(B)} · ${TECH.actionTxt(B)}` : ''; } catch(e){}
+  const ex = (bi != null ? `${+bi + 1}. ` : '') + (B && B.titre && bi != null ? B.titre + ' — ' : '') + (d || t.name);
+  return { sit:'🏊 ' + t.name, ex, n:t.name, sub:ex };
 }
-/* une case par exercice (clé « F:code » = 1 coché / 0 décoché) : à la fusion des tablettes, la coche la plus récente gagne, exercice par exercice */
-const faitOf = (n, sid) => { const V = res(n, sid)?.v || {}, o = {}; Object.keys(V).forEach(k => { if (k.startsWith('F:') && V[k] === 1) o[k.slice(2)] = 1; }); return o; };
+const faitOf = (n, sid) => { const V = res(n, sid)?.v || {}, o = {}; Object.keys(V).forEach(k => { if (k.startsWith('F:') && V[k] >= 1 && V[k] <= 4) o[k.slice(2)] = V[k]; }); return o; };
 const faitNb = (n, sid) => Object.keys(faitOf(n, sid)).length;
-function faitHint(c, n, sid){   // ce que l'appli a déjà enregistré pour cet exercice
-  const [k, id] = String(c).split(':'), r = res(n, sid); if (!r || !Array.isArray(r.x)) return '';
-  const m = k === 'test' ? r.x.filter(x => x && x.t).length : k === 'par' ? r.x.filter(x => x && x.p === id).length : 0;
-  return m ? `⏱ ${m} passage${m > 1 ? 's' : ''}` : '';
-}
-function setFait(n, sid, codes, v){
-  setRes(n, sid, r => codes.forEach(c => { r.v['F:' + c] = v ? 1 : 0; touch(r, 'F:' + c); }));
-}
-function faitGrid(n, list, prof){
+function setFait(n, sid, codes, v){ setRes(n, sid, r => codes.forEach(c => { r.v['F:' + c] = v || 0; touch(r, 'F:' + c); })); }
+const faitChip = v => v ? `<span class="fa-lv" style="--fc:${FAIT_LV[v].c}">${FAIT_LV[v].s}</span>` : '<span class="fa-lv none">—</span>';
+/* boutons d'un exercice pour un élève */
+const faitBtns = (n, sid, c, v) => `<div class="fa-seg">${FAIT_ORDER.map(l => `<button class="${v === l ? 'on' : ''}" style="--fc:${FAIT_LV[l].c}" data-action="faSet" data-sid="${sid}" data-c="${esc(c)}" data-v="${l}">${FAIT_LV[l].n}</button>`).join('')}</div>`;
+/* une carte par élève : les exercices regroupés par situation */
+function faitCards(n, list){
   const I = faitItems(n);
-  if (!I.length) return `<div class="card center muted">Aucun exercice programmé dans cette leçon (déroulé, parcours, travail technique ou temps d'autonomie).</div>`;
+  if (!I.length) return `<div class="card center muted">Pas de travail technique dans cette leçon.</div>`;
   if (!list.length) return `<div class="card center muted">Aucun élève.</div>`;
-  const head = I.map(c => { const A = faitInfo(c, n); return `<th class="fa-h" style="--ac:${A.c}"><span>${A.ico}</span><b>${esc(A.n)}</b>${A.sub ? `<small>${esc(A.sub)}</small>` : ''}</th>`; }).join('');
-  const rows = list.map(s => { const F = faitOf(n, s.id), all = I.every(c => F[c]), a = attOf(n, s.id);
-    return `<tr><td class="nm fa-nm">${band(s.id)}<span>${esc(nameOf(s.id))}${a ? ` <span class="tag ${ATT[a].cls}">${ATT[a].n}</span>` : ''}</span><button class="btn small ${all ? 'green' : 'ghost'}" data-action="faAll" data-sid="${s.id}">${all ? '✓ Tout' : 'Tout'}</button></td>
-      ${I.map(c => { const h = faitHint(c, n, s.id); return `<td class="fa-c"><button class="fa-b ${F[c] ? 'on' : ''}" data-action="faTog" data-sid="${s.id}" data-c="${esc(c)}" aria-pressed="${F[c] ? 'true' : 'false'}">${F[c] ? '✓' : ''}</button>${h ? `<small>${h}</small>` : ''}</td>`; }).join('')}</tr>`; }).join('');
-  const foot = prof ? `<tr class="fa-tot"><td><b>Ont fait</b></td>${I.map(c => { const k = list.filter(s => faitOf(n, s.id)[c]).length; return `<td class="fa-c"><b>${k}/${list.length}</b></td>`; }).join('')}</tr>` : '';
+  return list.map(s => { const F = faitOf(n, s.id), a = attOf(n, s.id); let last = '';
+    return `<div class="card fa-card"><div class="fa-card-h">${band(s.id)}<b>${esc(nameOf(s.id))}</b>${a ? ` <span class="tag ${ATT[a].cls}">${ATT[a].n}</span>` : ''}
+        <span class="muted small">${Object.keys(F).length}/${I.length} exercice(s) renseigné(s)</span><button class="btn small ${I.every(c => F[c] === 4) ? 'green' : 'ghost'}" data-action="faAll" data-sid="${s.id}">✓ Tout terminé</button></div>
+      ${I.map(c => { const A = faitInfo(c, n), head = A.sit !== last ? `<div class="fa-sit">${esc(A.sit)}</div>` : ''; last = A.sit;
+        return `${head}<div class="fa-row ${F[c] ? 'done' : ''}"><span class="fa-ex">${esc(A.ex)}</span>${faitBtns(n, s.id, c, F[c] || 0)}</div>`; }).join('')}</div>`; }).join('');
+}
+/* vue d'ensemble (enseignant) : élèves × exercices */
+function faitGrid(n, list){
+  const I = faitItems(n); if (!I.length || !list.length) return '';
+  const head = I.map(c => { const A = faitInfo(c, n); return `<th class="fa-h"><small>${esc(A.sit.replace(/^🏊 /, ''))}</small><b>${esc(A.ex)}</b></th>`; }).join('');
+  const rows = list.map(s => { const F = faitOf(n, s.id); return `<tr><td class="nm"><button class="lnk" data-action="faOne" data-sid="${s.id}">${band(s.id)}${esc(nameOf(s.id))}</button></td>${I.map(c => `<td class="fa-c"><button class="fa-cell" data-action="faPick" data-sid="${s.id}" data-c="${esc(c)}">${faitChip(F[c] || 0)}</button></td>`).join('')}</tr>`; }).join('');
+  const foot = `<tr class="fa-tot"><td><b>Terminé</b></td>${I.map(c => { const k = list.filter(s => faitOf(n, s.id)[c] === 4).length, p = list.filter(s => faitOf(n, s.id)[c]).length;
+    return `<td class="fa-c"><b>${k}/${list.length}</b>${p > k ? `<small>+ ${p - k} en partie</small>` : ''}</td>`; }).join('')}</tr>`;
   return `<div class="card scroll-x"><table class="tbl fa-tbl"><thead><tr><th>Élève</th>${head}</tr></thead><tbody>${rows}${foot}</tbody></table></div>`;
 }
 function viewFait(){
   const n = curLesson(), g = ROOT.grp != null && ROOT.grp < nbGroups() ? ROOT.grp : null;
   const list = sortedStudents().filter(s => !isOff(attOf(n, s.id)) && (g == null || (s.grp || 0) === g));
   setTop('☑️ Ce que j\'ai fait', lessonLabel(n), backBtn());
-  $('#main').innerHTML = `<div class="card fa-intro"><b>Fin de la ${LECON} : chacun coche ce qu'il a <u>réellement</u> fait.</b>
-      <div class="muted">Touchez une case pour la cocher ou la décocher. Ensuite : Accueil → 📤 Envoyer mes saisies.</div></div>
-    ${groupChips(g)}${faitGrid(n, list, false)}
+  $('#main').innerHTML = `<div class="card fa-intro"><b>Fin de la ${LECON} : pour chaque exercice du travail technique, indique où tu en es.</b>
+      <div class="muted">Terminé · Presque terminé · À moitié fait · Commencé (rien = pas fait). Ensuite : 📤 Envoyer mes saisies.</div></div>
+    ${groupChips(g)}${faitCards(n, list)}
     <div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-action="go" data-view="home">✓ Terminé</button>${isProf() ? '' : '<button class="btn" data-action="go" data-view="send">📤 Envoyer mes saisies</button>'}</div>`;
 }
 PTABS.svFait = { n:'Ce qu\'ils ont fait', ico:'☑️' };   // placé avant « Récupérer » dans PSECT.jour.tabs (§ fin du fichier)
 function profFait(){
   const n = curLesson(), I = faitItems(n), list = sortedStudents().filter(s => !isOff(attOf(n, s.id)) && (UI.faG == null || (s.grp || 0) === UI.faG));
   const none = list.filter(s => !faitNb(n, s.id));
-  return `<div class="card"><b>☑️ Ce qu'ils ont réellement fait · ${lessonLabel(n)}</b>
-      <div class="muted small">En fin de leçon, les élèves cochent sur leur tablette (Accueil → ☑️ Ce que j'ai fait) ; les coches arrivent ici avec « 📥 Récupérer les saisies ». Vous pouvez aussi cocher directement ici. ⏱ = passages chronométrés déjà enregistrés.</div>
-      ${I.length && none.length ? `<div class="muted small" style="margin-top:6px">Rien coché : ${none.map(s => esc(nameOf(s.id))).join(', ')}</div>` : ''}</div>
-    ${groupChips(UI.faG ?? null, 'faG')}${faitGrid(n, list, true)}` + flowNext('recup', '📥 Suivant : récupérer les saisies');
+  return `<div class="card"><b>☑️ Travail technique : ce qu'ils ont réellement fait · ${lessonLabel(n)}</b>
+      <div class="muted small">En fin de leçon, les élèves renseignent chaque exercice sur leur tablette (Accueil → ☑️ Ce que j'ai fait) ; les réponses arrivent ici avec « 📥 Récupérer les saisies ». Touchez une case pour la modifier, ou un nom pour tout voir.</div>
+      ${I.length && none.length ? `<div class="muted small" style="margin-top:6px">Rien renseigné : ${none.map(s => esc(nameOf(s.id))).join(', ')}</div>` : ''}</div>
+    ${groupChips(UI.faG ?? null, 'faG')}${I.length ? faitGrid(n, list) : '<div class="card center muted">Pas de travail technique dans cette leçon : ajoutez des situations dans 🏊 Travail technique du jour.</div>'}` + flowNext('recup', '📥 Suivant : récupérer les saisies');
 }
 const _viewHomeEleveFa = viewHomeEleve;
 viewHomeEleve = function(){
   const h = _viewHomeEleveFa(); if (!S.students.length || !faitItems(curLesson()).length) return h;
-  const add = `<button class="btn green sv-big sv-au-b" data-action="go" data-view="fait">☑️ Fin de ${LECON} : ce que j'ai fait<small>cocher ce que chacun a réellement fait, puis 📤 Envoyer mes saisies</small></button>`;
+  const add = `<button class="btn green sv-big sv-au-b" data-action="go" data-view="fait">☑️ Fin de ${LECON} : ce que j'ai fait<small>pour chaque exercice : terminé, presque, à moitié, commencé · puis 📤 Envoyer mes saisies</small></button>`;
   const i = h.indexOf('<button class="btn ghost small" data-action="unlock">');
   return i < 0 ? h + add : h.slice(0, i) + add + h.slice(i);
 };
 Object.assign(ACT, {
-  faTog: d => { const n = curLesson(), on = !!faitOf(n, d.sid)[d.c]; setFait(n, d.sid, [d.c], !on); rerender(); },
-  faAll: d => { const n = curLesson(), I = faitItems(n), F = faitOf(n, d.sid), all = I.every(c => F[c]); setFait(n, d.sid, I, !all); rerender(); },
+  faSet: d => { const n = curLesson(), cur = faitOf(n, d.sid)[d.c] || 0, v = +d.v; setFait(n, d.sid, [d.c], cur === v ? 0 : v); if ($('#modal-root').innerHTML) { closeModal(); } rerender(); },
+  faAll: d => { const n = curLesson(), I = faitItems(n), F = faitOf(n, d.sid), all = I.every(c => F[c] === 4); setFait(n, d.sid, I, all ? 0 : 4); rerender(); },
+  faPick: d => { const n = curLesson(), A = faitInfo(d.c, n), v = faitOf(n, d.sid)[d.c] || 0;
+    const m = modal(`<h2>${esc(nameOf(d.sid))}</h2><p><b>${esc(A.sit)}</b><br>${esc(A.ex)}</p>${faitBtns(n, d.sid, d.c, v)}
+      <div class="btn-row spread" style="margin-top:12px"><button class="btn ghost" data-z>Pas fait</button><button class="btn ghost" data-x>Fermer</button></div>`);
+    m.querySelector('[data-x]').onclick = closeModal; m.querySelector('[data-z]').onclick = () => { setFait(n, d.sid, [d.c], 0); closeModal(); rerender(); }; },
+  faOne: d => { const n = curLesson(); modal(`<h2>☑️ ${esc(nameOf(d.sid))}</h2>${faitCards(n, [student(d.sid)])}<div class="btn-row spread"><span></span><button class="btn primary" data-x>Fermer</button></div>`, { wide:true }).querySelector('[data-x]').onclick = () => { closeModal(); rerender(); }; },
   faG: d => { UI.faG = d.g === '' ? null : +d.g; rerender(); },
 });
 
@@ -2196,7 +2210,7 @@ profHub = function(){
     ${b('svPdj', '📖', 'Piliers du jour', x.pil.length ? x.pil.map(id => esc(pilier(id)?.n || id)).join(' · ') : 'à choisir')}
     ${b('saisie', '✍️', 'Saisie par l\'enseignant', 'saisir pour un élève sur cette tablette')}
     ${tabOK('outils') ? b('outils', '⏱', 'Outils de leçon', Object.keys(TOOLS_ON).map(k => TOOL_DEFS[k] ? TOOL_DEFS[k].n.toLowerCase() : '').filter(Boolean).slice(0, 4).join(' · ')) : ''}
-    ${faitItems(n).length ? b('svFait', '☑️', 'Ce qu\'ils ont fait', `${S.students.filter(s => !isOff(attOf(n, s.id)) && faitNb(n, s.id)).length}/${pres} élève(s) ont coché · en fin de leçon`) : ''}
+    ${faitItems(n).length ? b('svFait', '☑️', 'Ce qu\'ils ont fait', `travail technique · ${S.students.filter(s => !isOff(attOf(n, s.id)) && faitNb(n, s.id)).length}/${pres} élève(s) ont répondu`) : ''}
     ${b('recup', '📥', 'Récupérer les saisies', `${got}/${pres} fiche(s) reçue(s) · scanner les tablettes`, 'hl')}
     ${b('fin', '🏁', 'Bilan de leçon', L.done ? '✅ terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') : 'récap élèves · fil bleu · terminer la leçon', L.done ? 'okb' : '')}</div>`;
 };

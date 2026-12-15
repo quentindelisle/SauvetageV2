@@ -466,3 +466,22 @@ body.has-navbl main{padding-bottom:84px}
 .fa-tbl td.fa-nm{white-space:nowrap} .fa-tbl td.fa-nm>span{margin-right:8px} .fa-tbl td.fa-nm .btn{vertical-align:middle}
 .fa-tbl th.fa-h{max-width:200px}
 .fa-tbl th.fa-h small{white-space:normal}
+/* ☑️ Ce qu'ils ont fait : niveaux par exercice (v1.12) */
+.fa-card{margin-bottom:12px}
+.fa-card-h{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-left:18px;margin-bottom:6px}
+.fa-card-h .band{border-radius:6px 0 0 6px}
+.fa-card-h b{font-size:20px} .fa-card-h .btn{margin-left:auto}
+.fa-sit{font-weight:900;color:var(--navy);margin:10px 0 2px}
+.fa-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:2px solid var(--line)}
+.fa-row.done .fa-ex{font-weight:800}
+.fa-ex{font-size:16px}
+.fa-seg{display:flex;gap:6px;flex-wrap:wrap}
+.fa-seg button{min-height:52px;min-width:96px;padding:4px 10px;border-radius:12px;border:3px solid var(--fc);background:#fff;color:var(--ink);font-weight:900;font-size:15px}
+.fa-seg button.on{background:var(--fc);color:#fff}
+.fa-lv{display:inline-block;min-width:78px;padding:6px 8px;border-radius:10px;background:var(--fc);color:#fff;font-weight:900;font-size:14px}
+.fa-lv.none{background:#EEF2F8;color:var(--grey)}
+.fa-cell{background:none;border:0;padding:2px;cursor:pointer}
+.fa-tbl th.fa-h b{font-size:13px;font-weight:700;white-space:normal}
+.fa-tbl th.fa-h small{font-weight:900;font-size:12px}
+.fa-tot td small{display:block;color:var(--grey)}
+@media (max-width:700px){ .fa-row{grid-template-columns:1fr} .fa-seg button{min-width:0;flex:1} }
