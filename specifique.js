@@ -2280,6 +2280,299 @@ function navRefresh(){
 { const _r = render; render = function(){ autoTargets(); _r(); }; }
 
 /* =====================================================================
+   20. PDF pour Pronote (v1.13.0, générateur : sauvetage/pdf.js)
+   Prof → élève : un PDF de résultats par élève (chronos pris en cours, meilleur passage,
+   évolution du temps ramené à 175 m, manques) avec un lien qui ouvre l'appli en mode élève,
+   ses données chargées. Le PDF s'importe aussi dans l'appli (📷 Recevoir la leçon → 📂).
+   Élève → prof : « 📄 Mon PDF à rendre » (situation de travail + cadre de correction +
+   données cachées). Le prof importe les PDF rendus (📥 / AFL2 → Situations reçues),
+   apprécie, et peut produire un PDF corrigé à renvoyer.
+   ===================================================================== */
+const fullName = sid => { const s = student(sid) || {}; return [s.prenom, s.nom].filter(Boolean).join(' ') || (S.enm && S.ocid && ROOT.me && ROOT.me.sid === sid ? S.enm : '') || nameOf(sid); };
+const dateFR = ts => ts ? new Date(ts).toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' }) : '';
+const dateC = ts => ts ? new Date(ts).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) : '';
+const lighten = (c, k) => { const h = c.replace('#', ''), v = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); return '#' + v.map(x => Math.round(x + (255 - x) * k).toString(16).padStart(2, '0')).join(''); };
+const ML = 40, PW = NPDF.W - 80, BOT = 84;
+
+/* ---------- chronos de l'élève (tablette enseignant) ---------- */
+function chronoRows(sid){
+  const F = fieldById('tps'), FV = fieldById('vit'), FR = fieldById('rat'), out = [];
+  for (let n = 1; n <= S.settings.nbLessons; n++) { const r = res(n, sid); if (!r) continue;
+    for (let k = 0; k < tries(n); k++) {
+      const x = r.x && r.x[k], tps = rawVal(n, sid, F, k); if (tps == null && !x) continue;
+      const I = passInfo(n, sid, k), test = isTest(n), B = I && I.B;
+      out.push({ n, k, ts:r.ts || null, test, par:I ? `${I.p.name} · ${I.p.n * 25} m${B.niv ? ' · ' + CCF.NIV[B.niv].short : ''}` : test ? `Test S1 · ${LP(n).tdist} m` : (x && parOfPass(n, x) ? parOfPass(n, x).name : '—'),
+        raw:B ? B.raw : tps, pen:B ? B.pen.n : 0, tR:B ? B.tR : tps, tEp:B ? B.tEp : null, nv:B ? B.nv : null, vit:rawVal(n, sid, FV, k), rat:rawVal(n, sid, FR, k) });
+    } }
+  return out;
+}
+const packRow = r => [r.n, r.k, r.par, r10(r.raw, 1), r.pen || 0, r10(r.tR, 1), r10(r.tEp, 1), r10(r.vit, 2), r.rat ?? null, r.test ? 1 : 0, r.ts || 0, r.nv || 0];
+const unpackRow = a => ({ n:a[0], k:a[1], par:a[2], raw:a[3], pen:a[4], tR:a[5], tEp:a[6], vit:a[7], rat:a[8], test:!!a[9], ts:a[10] || null, nv:a[11] || null });
+
+/* ---------- paquet « élève » : la leçon en cours réduite à un seul élève + ses chronos ---------- */
+function elevePacket(sid){
+  const p = buildSeance(curLesson()), one = o => o && o[sid] != null ? { [sid]:o[sid] } : {};
+  Object.assign(p, { k:'eleve', sid, nm:fullName(sid), at:now(), rt:0, ro:null, pp:null, bc:null });
+  p.st = p.st.filter(a => a[0] === sid).map(a => [a[0], a[1], a[2], 0]);
+  p.tg = one(p.tg); p.hist = one(p.hist); p.frs = p.frs ? one(p.frs) : null;
+  const x = p.sx; if (x) { x.asg = one(x.asg); ['g', 'dep', 'dg', 'fb', 'ss'].forEach(k => { if (x[k]) x[k] = one(x[k]); }); x.plan = { t:[] }; }
+  p.ch = chronoRows(sid).map(packRow);
+  return p;
+}
+const eleveLink = payload => { const u = appURL(); return u ? u.replace(/#.*$/, '') + '#eleve=' + payload : ''; };
+function applyEleve(p){
+  if (p.a && p.a !== CFG.id) throw new Error(`Ce fichier vient d'une autre appli (${p.an || p.a})`);
+  if (isProf()) throw new Error('Ce PDF est celui d’un élève : à ouvrir sur son téléphone ou son ordinateur (pour essayer : fenêtre de navigation privée)');
+  if (!ROOT.role) ROOT.role = 'eleve';
+  applySeance(Object.assign({}, p, { k:'seance', cid:p.cid + '~' + p.sid }));
+  S.ocid = p.cid; S.chr = p.ch || []; S.chrAt = p.at || now(); S.enm = p.nm || '';
+  const sx = p.sx && p.sx.g && p.sx.g[p.sid];
+  ROOT.me = { cid:S.id, sid:p.sid, sx:sx || (ROOT.me && ROOT.me.sid === p.sid ? ROOT.me.sx : undefined) };
+  save(); go('train'); toast(`👋 ${p.nm || nameOf(p.sid)} : tes résultats sont chargés`, 4000);
+  return 'done';
+}
+{ const _ap = applyPacket; applyPacket = async function(p){
+    if (p && p.k === 'eleve') return applyEleve(p);
+    if (p && p.k === 'sit' && p.cid && !ROOT.classes[p.cid] && String(p.cid).includes('~')) p = Object.assign({}, p, { cid:String(p.cid).split('~')[0] });
+    return _ap(p); }; }
+/* PDF reçu : l'élève importe ses résultats, l'enseignant une situation */
+async function packetOfFile(f){
+  if (await NPDF.isPDF(f)) { const d = await NPDF.extract(f); if (!d) throw new Error('Ce PDF ne vient pas de l’appli (pas de données)'); return NPDF.unpack(d); }
+  return JSON.parse(await f.text());
+}
+{ const _isf = importSyncFile; importSyncFile = async function(file){
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return _isf(file);
+    try { await applyPacket(await packetOfFile(file)); render(); } catch(e){ toast('⚠️ ' + e.message, 4500); } }; }
+{ const _vr = viewReceive; viewReceive = function(){ return _vr().replace('accept=".json,application/json"', 'accept=".json,.pdf,application/json,application/pdf"').replace('📂 Importer un fichier (.json)', '📂 Importer un fichier (.json, ou le PDF de mes résultats)'); }; }
+/* lien du PDF : …/#eleve=… */
+window.addEventListener('DOMContentLoaded', () => { const m = location.hash.match(/^#eleve=(.+)$/); if (!m) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+  setTimeout(async () => { try { await applyPacket(await NPDF.unpack(decodeURIComponent(m[1]))); } catch(e){ toast('⚠️ ' + e.message, 6000); } }, 80); });
+
+/* ---------- « Mon entraînement » : les chronos reçus avec le PDF ---------- */
+function chronosCardHTML(){
+  const L = (S.chr || []).map(unpackRow); if (!L.length) return '';
+  return `<div class="card"><h3 style="margin-top:0">⏱️ Mes chronos <small class="muted">· reçus le ${esc(fmtD(S.chrAt))}</small></h3><table class="tbl sv-chr"><thead><tr><th>Leçon · parcours</th><th>Temps retenu</th><th>Ramené à 175 m</th></tr></thead><tbody>
+    ${L.map(r => `<tr><td><b>L${r.n} · ${r.k + 1}</b><br><small class="muted">${esc(r.par)}${r.vit != null ? ' · nage ' + fmtN(r.vit, 2) + ' m/s' : ''}</small></td><td><b>${CCF.fmtT(r.tR)}</b>${r.pen ? `<br><small>${CCF.fmtT(r.raw)} + ${r.pen} × 5 s</small>` : ''}${r.nv ? '<br><small class="sv-ko">NV</small>' : ''}</td><td>${r.tEp != null ? CCF.fmtT(r.tEp) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+{ const _vt = VIEWS.train; VIEWS.train = function(){ _vt(); const h = meOk() ? chronosCardHTML() : ''; if (!h) return;
+    const ref = [...document.querySelectorAll('#main .card')].find(c => c.textContent.includes('Où j’en suis')); if (ref) ref.insertAdjacentHTML('beforebegin', h); }; }
+{ const _vs = VIEWS.sit; VIEWS.sit = function(){ _vs(); const b = document.querySelector('#main [data-action="svSitFile"]'); if (!b) return;
+    b.insertAdjacentHTML('beforebegin', '<button class="btn green" data-action="svSitPdf">📄 Mon PDF à rendre (Pronote)</button>');
+    b.textContent = '📤 Fichier .json'; b.classList.remove('primary');
+    const p = b.closest('.card').querySelector('p.muted'); if (p) p.innerHTML = 'Pour <b>Pronote</b> : touche <b>📄 Mon PDF à rendre</b>, enregistre le PDF, puis dépose-le dans le travail à rendre. En classe : montre le QR, ton enseignant le scanne. Tu peux renvoyer ta situation après de nouveaux essais.'; }; }
+
+/* ---------- mise en page commune ---------- */
+function Flow(doc, head){ this.doc = doc; this.head = head; this.page(); }
+Flow.prototype.page = function(){ this.pg = this.doc.page(); this.y = this.head(this.pg, this.doc.pages.length); return this.pg; };
+Flow.prototype.need = function(h){ if (this.y + h > NPDF.H - BOT) this.page(); return this.pg; };
+function pdfBand(pg, title, sub, right){
+  pg.rect(0, 0, NPDF.W, 66, { fill:CFG.color, lw:0 });
+  pg.rect(0, 66, NPDF.W, 4, { fill:CFG.accent, lw:0 });
+  pg.text(ML, 31, title, { size:19, bold:true, color:'#ffffff' });
+  pg.text(ML, 51, sub, { size:10, color:'#dbe8fb' });
+  if (right) pg.text(NPDF.W - ML, 31, right, { size:10, color:'#ffffff', align:'right' });
+  return 90;
+}
+function pdfSmallHead(pg, txt){ pg.rect(0, 0, NPDF.W, 28, { fill:CFG.color, lw:0 }); pg.text(ML, 18, txt, { size:9.5, bold:true, color:'#ffffff' }); return 46; }
+function pdfFoot(doc, lines){
+  const N = doc.pages.length, L = lines.flatMap(l => NPDF.lines(l, 7.2, false, PW));
+  doc.pages.forEach((pg, i) => { let y = NPDF.H - 30 - (L.length - 1) * 9;
+    pg.line(ML, y - 11, NPDF.W - ML, y - 11, { color:'#c9d3e0', lw:0.5 });
+    L.forEach(l => { pg.text(ML, y, l, { size:7.2, color:'#5b6478' }); y += 9; });
+    pg.text(NPDF.W - ML, NPDF.H - 16, `${CFG.author ? CFG.author + " · N'EPS · " : ''}${CFG.name} v${APP_VERSION} · page ${i + 1}/${N}`, { size:7.2, color:'#5b6478', align:'right' }); });
+}
+function secTitle(f, t, h){
+  const pg = f.need(h || 60); pg.text(ML, f.y + 13, t, { size:13, bold:true, color:CFG.color });
+  pg.line(ML, f.y + 19, NPDF.W - ML, f.y + 19, { color:lighten(CFG.color, 0.6), lw:0.8 }); f.y += 30; return pg;
+}
+const fit = (s, w, size, bold) => { s = String(s ?? ''); if (NPDF.width(s, size, bold) <= w) return s; while (s.length > 1 && NPDF.width(s + '…', size, bold) > w) s = s.slice(0, -1); return s + '…'; };
+function table(f, cols, rows, o = {}){
+  const size = o.size || 8.6, rh = o.rh || 17, hh = 20;
+  const head = pg => { let x = ML; pg.rect(ML, f.y, PW, hh, { fill:lighten(CFG.color, 0.86), lw:0 });
+    cols.forEach(c => { pg.text(c.al === 'r' ? x + c.w - 5 : x + 5, f.y + 13, fit(c.t, c.w - 8, size, true), { size, bold:true, color:'#1d2430', align:c.al === 'r' ? 'right' : 'left' }); x += c.w; }); f.y += hh; };
+  let pg = f.need(hh + rh); head(pg);
+  rows.forEach((r, i) => {
+    if (f.y + rh > NPDF.H - BOT) { pg = f.page(); head(pg); }
+    if (i % 2) pg.rect(ML, f.y, PW, rh, { fill:'#f5f7fb', lw:0 });
+    let x = ML; cols.forEach((c, j) => { const v = r[j], st = typeof v === 'object' && v ? v : { t:v };
+      pg.text(c.al === 'r' ? x + c.w - 5 : x + 5, f.y + rh - 5.5, fit(st.t ?? '—', c.w - 8, size, st.b), { size, bold:st.b, color:st.c || '#1d2430', align:c.al === 'r' ? 'right' : 'left' }); x += c.w; });
+    f.y += rh; });
+  pg.line(ML, f.y, NPDF.W - ML, f.y, { color:'#c9d3e0', lw:0.5 }); f.y += 10;
+}
+function box(f, h, o = {}){ const pg = f.need(h + 6); pg.rect(ML, f.y, PW, h, { fill:o.fill || '#f3f7fd', stroke:o.stroke || lighten(CFG.color, 0.6), lw:0.8, r:6 }); return pg; }
+const afl = k => `AFL${k} · « ${CCF.AFL[k]} »`;
+
+/* ---------- PDF de résultats d'un élève ---------- */
+function chartTimes(f, rows, sx){
+  const P = rows.filter(r => !r.test && r.tEp != null); if (!P.length) return;
+  secTitle(f, 'Mon temps ramené à 175 m, leçon après leçon', 230);
+  const pg = f.pg, x0 = ML + 44, x1 = NPDF.W - ML - 58, y0 = f.y + 6, y1 = f.y + 170, thr = CCF.T_THR[sx];
+  const ns = [...new Set(P.map(r => r.n))].sort((a, b) => a - b), nMin = Math.min(...ns), nMax = Math.max(...ns);
+  let lo = Math.min(...P.map(r => r.tEp)), hi = Math.max(...P.map(r => r.tEp));
+  if (thr) { lo = Math.min(lo, thr[2] - 12); hi = Math.max(hi, thr[0] + 12); }
+  lo = Math.floor((lo - 8) / 10) * 10; hi = Math.ceil((hi + 8) / 10) * 10;
+  const X = n => nMax === nMin ? (x0 + x1) / 2 : x0 + (n - nMin) / (nMax - nMin) * (x1 - x0), Y = t => y0 + (t - lo) / (hi - lo) * (y1 - y0);   // plus rapide en haut
+  if (thr) { const cut = [lo, thr[2], thr[1], thr[0], hi], deg = [4, 3, 2, 1];
+    deg.forEach((d, i) => { const a = Math.max(lo, cut[i]), b = Math.min(hi, cut[i + 1]); if (b <= a) return;
+      pg.rect(x0, Y(a), x1 - x0, Y(b) - Y(a), { fill:lighten(DCOL[d - 1], 0.86), lw:0 });
+      pg.text(x1 + 6, (Y(a) + Y(b)) / 2 + 3, 'Degré ' + d, { size:8, bold:true, color:DCOL[d - 1] }); }); }
+  const step = (hi - lo) > 180 ? 60 : (hi - lo) > 90 ? 30 : 15;
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) { pg.line(x0, Y(t), x1, Y(t), { color:'#d5dbe5', lw:0.4 }); pg.text(x0 - 6, Y(t) + 3, CCF.fmtT(t), { size:7.5, color:'#5b6478', align:'right' }); }
+  pg.rect(x0, y0, x1 - x0, y1 - y0, { stroke:'#9aa6b8', lw:0.6 });
+  for (let n = nMin; n <= nMax; n++) pg.text(X(n), y1 + 12, 'L' + n, { size:8, color:'#5b6478', align:'center' });
+  const best = ns.map(n => [X(n), Y(Math.min(...P.filter(r => r.n === n).map(r => r.tEp)))]);
+  pg.poly(best, { color:CFG.color, lw:1.6 });
+  P.forEach(r => pg.circle(X(r.n), Y(r.tEp), 3.2, { fill:r.tEp === Math.min(...P.filter(q => q.n === r.n).map(q => q.tEp)) ? CFG.color : '#ffffff', stroke:CFG.color, lw:1 }));
+  const lg = (`Plus haut = plus rapide. Un point par passage, la ligne relie ton meilleur passage de chaque leçon.${thr ? ` Bandes : degrés du temps (${sx === 'F' ? 'filles' : 'garçons'}).` : ''} Parcours plus courts : temps estimé à 175 m.`);
+  f.y = pg.para(ML, y1 + 18, PW, lg, { size:7.6, color:'#5b6478' }) + 8;
+}
+async function resultsPDF(sid){
+  const pk = elevePacket(sid), payload = await NPDF.pack(pk), url = eleveLink(payload), nm = fullName(sid), sx = sexOf(sid);
+  const doc = NPDF.doc({ title:`${CFG.name} - Mes résultats - ${nm}`, author:CFG.author || '', creator:`${CFG.name} v${APP_VERSION} (N'EPS)` });
+  doc.data(payload);
+  const f = new Flow(doc, (pg, i) => i === 1 ? pdfBand(pg, 'Mes résultats en sauvetage', `${CFG.name} · ${className()} · ${nm}`, dateFR(now())) : pdfSmallHead(pg, `Mes résultats · ${nm} · ${className()}`));
+  const rows = chronoRows(sid), B = bestPass(sid), E = B ? CCF.score(B.B, { sx, dep:depOf(sid) }) : null;
+  /* meilleur passage */
+  let pg = secTitle(f, 'Mon meilleur passage', 120);
+  if (E) {
+    const L = [[`Leçon ${B.n} · passage ${B.k + 1} · ${B.p.name} (${B.p.n * 25} m${E.niv ? ' · ' + CCF.NIV[E.niv].short : ''})`, true],
+      [`Temps retenu : ${CCF.fmtT(E.tR)}${E.pen.n ? ` (chrono ${CCF.fmtT(E.raw)} + ${E.pen.n} pénalité${E.pen.n > 1 ? 's' : ''} de 5 s)` : ' (sans pénalité)'}${E.nv ? ' · non validé : ' + CCF.NV[E.nv] : ''}`],
+      [E.tEp != null ? `Temps ramené à 175 m (épreuve) : ${CCF.fmtT(E.tEp)}${E.est ? ' (estimé)' : ''}${E.tDeg ? ` · degré du temps : ${E.tDeg}` : sx ? '' : ' · degré : indique F ou G à ton enseignant'}` : 'Parcours trop court pour estimer le temps sur 175 m.'],
+      [E.gap != null ? `Pour passer au degré ${E.tDeg + 1} : gagner environ ${fmtN(E.gap, 0)} s sur ce parcours.` : E.tDeg === 4 ? 'Degré 4 du temps : garde ce niveau !' : ''],
+      [E.sub8 != null ? `Barème estimé : ${CCF.fmtP(E.sub8)} / 8 (temps + choix et conduite de l’itinéraire)${E.note != null ? ` · avec le déplacement : ${CCF.fmtP(E.note)} / 12` : ' · le déplacement (0 à 4) est noté par ton enseignant'}` : '']].filter(l => l[0]);
+    const W = L.flatMap(l => NPDF.lines(l[0], l[1] ? 10.5 : 9.6, l[1], PW - 24).map(t => [t, l[1]]));
+    pg = box(f, 12 + W.length * 14.5);
+    W.forEach((l, i) => pg.text(ML + 12, f.y + 20 + i * 14.5, l[0], { size:l[1] ? 10.5 : 9.6, bold:l[1] }));
+    f.y += 22 + W.length * 14.5;
+  } else { pg.text(ML, f.y + 10, 'Pas encore de passage chronométré sur un parcours : ton barème apparaîtra ensuite.', { size:9.6, color:'#5b6478' }); f.y += 24; }
+  /* et maintenant */
+  secTitle(f, 'Et maintenant : ma situation de travail', 210);
+  const steps = ['Ouvre l’appli avec le lien ci-dessous (ou le QR code) : tes résultats se chargent tout seuls.',
+    `Si le lien ne s’ouvre pas : dans l’appli ${CFG.name}, « Recevoir la leçon » puis « Importer un fichier », et choisis ce PDF.`,
+    '« Mon entraînement » : identifie ton besoin, choisis un atelier, ton matériel, ton parcours et ton objectif.',
+    'Fais tes essais chronométrés, écris ton analyse, puis « Mon PDF à rendre » : dépose ce PDF sur Pronote.'];
+  const qrS = 104, hasQR = url && url.length <= 1600, tw = PW - 24 - (hasQR ? qrS + 14 : 0);
+  const SL = steps.map(t => NPDF.lines(t, 9.5, false, tw - 26)), bh = Math.max(SL.reduce((h, l) => h + l.length * 12.5 + 9, 0) + 34, hasQR ? qrS + 22 : 0);
+  pg = box(f, bh, { fill:'#fff8ec', stroke:lighten(CFG.accent, 0.4) }); let yy = f.y + 8;
+  SL.forEach((L, i) => { pg.circle(ML + 21, yy + 8, 8, { fill:CFG.accent }); pg.text(ML + 21, yy + 11.5, String(i + 1), { size:9.5, bold:true, color:'#ffffff', align:'center' });
+    L.forEach((t, j) => pg.text(ML + 36, yy + 11 + j * 12.5, t, { size:9.5 })); yy += L.length * 12.5 + 9; });
+  const LT = '> Ouvrir mon appli avec mes résultats', lw = NPDF.width(LT, 10.5, true);
+  if (url) { pg.text(ML + 14, yy + 12, LT, { size:10.5, bold:true, color:'#0b57d0' }); pg.line(ML + 14, yy + 14, ML + 14 + lw, yy + 14, { color:'#0b57d0', lw:0.7 }); pg.link(ML + 8, yy, lw + 14, 20, url); }
+  else pg.text(ML + 14, yy + 12, 'Lien indisponible : l’adresse de l’appli n’est pas réglée. Utilise l’étape 2.', { size:9, color:'#b3261e' });
+  if (hasQR) pg.qr(NPDF.W - ML - qrS - 10, f.y + 10, qrS, url, 'L');
+  f.y += bh + 12;
+  /* chronos */
+  secTitle(f, 'Mes chronos pris en cours', 90);
+  if (rows.length) table(f, [{ t:'Leçon', w:44 }, { t:'Date', w:38 }, { t:'Pass.', w:32, al:'r' }, { t:'Parcours', w:137 }, { t:'Chrono', w:44, al:'r' }, { t:'Pén.', w:30, al:'r' }, { t:'Retenu', w:48, al:'r' }, { t:'Ramené 175 m', w:76, al:'r' }, { t:'Nage seule', w:66, al:'r' }],
+    rows.map(r => ['L' + r.n, dateC(r.ts), r.k + 1, r.par, CCF.fmtT(r.raw), r.pen ? r.pen + ' × 5 s' : '—', { t:CCF.fmtT(r.tR) + (r.nv ? ' NV' : ''), b:true }, r.tEp != null ? CCF.fmtT(r.tEp) : '—', r.vit != null ? fmtN(r.vit, 2) + ' m/s' : '—']));
+  else { f.pg.text(ML, f.y + 10, 'Aucun chrono enregistré pour l’instant.', { size:9.6, color:'#5b6478' }); f.y += 24; }
+  chartTimes(f, rows, sx);
+  /* manques */
+  const LI = latestIssues(sid);
+  if (LI && LI.list.length) {
+    secTitle(f, `Où je perds du temps (leçon ${LI.n})`, 110);
+    LI.list.slice(0, 4).forEach(i => { const t = issueTxt(i, null), at = pbAteliers(pbCode(i)).map(id => atelier(id)?.n).filter(Boolean);
+      const pg = f.need(30); pg.circle(ML + 5, f.y + 6, 2.6, { fill:CFG.accent });
+      pg.text(ML + 14, f.y + 9.5, fit(t.t + (t.where ? ' · ' + t.where : '') + (i.s >= 1 ? ` (≈ ${fmtN(i.s, 0)} s)` : '') + (i.nb > 1 ? ` · ${i.nb} passages` : ''), PW - 14, 9.6, true), { size:9.6, bold:true });
+      f.y += 13; if (at.length) { pg.text(ML + 14, f.y + 8, fit('Atelier conseillé : ' + at.join(', '), PW - 14, 8.8), { size:8.8, color:'#5b6478' }); f.y += 12; } f.y += 4; });
+  }
+  pdfFoot(doc, [afl(1), afl(2)]);
+  return { blob:doc.blob(), name:NPDF.fileName(`${CFG.short} - Mes résultats - ${nm}.pdf`) };
+}
+
+/* ---------- PDF de la situation de travail (élève, ou corrigé par l'enseignant) ---------- */
+function parcoursJPEG(p){
+  try { const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 430; const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); Schema.draw(ctx, p, cv.width, cv.height, {}); return NPDF.canvasJPEG(cv, 0.9); }
+  catch(e){ return null; }
+}
+function sitPDF(s, ev){
+  const sid = s.sid, nm = fullName(sid), a = sitAt(s), cid = S.ocid || s.cid;
+  const doc = NPDF.doc({ title:`${CFG.name} - Situation de travail - ${nm}`, author:nm, creator:`${CFG.name} v${APP_VERSION} (N'EPS)` });
+  const pkt = { k:'sit', a:CFG.id, an:CFG.name, cid, sid, nm:nameOf(sid), at:now(), s:packSit(s) };
+  const f = new Flow(doc, (pg, i) => i === 1 ? pdfBand(pg, ev ? 'Ma situation de travail · corrigé' : 'Ma situation de travail', `${CFG.name} · ${className()} · ${nm}`, dateFR(s.v || s.ts)) : pdfSmallHead(pg, `Situation de travail · ${nm}`));
+  const block = (t, txt, h) => { secTitle(f, t, h || 50); f.y = f.pg.para(ML, f.y - 4, PW, txt || '—', { size:10, color:txt ? '#1d2430' : '#8a93a3' }) + 8; };
+  /* rappel du barème */
+  const E = myAfl1Any(sid);
+  if (E) { const pg = box(f, 30); pg.text(ML + 12, f.y + 19, fit(`Où j’en suis : temps retenu ${CCF.fmtT(E.tR)}${E.tEp != null ? ` · ramené à 175 m ${CCF.fmtT(E.tEp)}` : ''}${E.tDeg ? ` · degré du temps ${E.tDeg}` : ''}${E.sub8 != null ? ` · barème estimé ${CCF.fmtP(E.sub8)} / 8` : ''}`, PW - 24, 9.6), { size:9.6 }); f.y += 40; }
+  block('1. Mon besoin (le problème que j’ai identifié)', [s.pb.map(pbLabel).join(' ; '), s.pbt ? `Avec mes mots : « ${s.pbt} »` : ''].filter(Boolean).join('\n'));
+  block('2. L’atelier que je choisis', a ? `${a.n} : ${a.but}` : '');
+  block('3. Mon matériel', s.mat.join(', '));
+  if (s.tk) block('4. Ma série (atelier technique)', s.tk.blocs.map(b => TECH.serieTxt(b) + (TECH.varsTxt(b).length ? ' · ' + TECH.varsTxt(b).join(', ') : '')).join('\n'), 70);
+  else if (s.par) { secTitle(f, `4. Mon parcours : ${s.par.name} · ${s.par.n * 25} m`, 230);
+    const img = parcoursJPEG(s.par); if (img) { const w = PW, h = w * img.h / img.w; f.need(h + 10).image(img, ML, f.y, w, h); f.pg.rect(ML, f.y, w, h, { stroke:'#c9d3e0', lw:0.6 }); f.y += h + 6; }
+    f.y = f.pg.para(ML, f.y, PW, Store.summary(s.par), { size:9, color:'#5b6478' }) + 6; }
+  if (a && a.cons) block('Consignes de l’atelier', a.cons, 60);
+  block('Mon objectif (avec un chiffre)', s.obj ? `${s.obj}   ·   ${s.ne || 4} essais prévus` : '');
+  const es = (s.es || []).filter(Boolean);
+  secTitle(f, '5. Mes essais chronométrés', 70);
+  if (es.length) table(f, [{ t:'Essai', w:46 }, { t:'Date', w:70 }, { t:'Temps', w:70, al:'r' }, { t:'Pénalités', w:70, al:'r' }, { t:'Détail', w:259 }],
+    es.map((e, i) => [i + 1, dateC(e.ts), { t:CCF.fmtT(e.t / 10 + 5 * (e.pn || 0)), b:true }, e.pn ? e.pn + ' × 5 s' : 'aucune',
+      [e.reps ? e.reps.map((q, j) => `${j + 1}. ${q[1] != null ? fmtS(q[1] / 10) : '—'}${q[2] != null ? ' (' + q[2] + ' c.)' : ''}`).join('  ') : '', e.nv ? CCF.NV[e.nv] : '', e.oi && student(e.oi) ? 'observé par ' + nameOf(e.oi) : ''].filter(Boolean).join(' · ')]));
+  else { f.pg.text(ML, f.y + 6, 'Pas encore d’essai.', { size:10, color:'#8a93a3' }); f.y += 20; }
+  if (es.length > 1) { const T = es.map(e => e.t / 10 + 5 * (e.pn || 0)), d = T[T.length - 1] - T[0]; f.pg.text(ML, f.y + 4, `Du premier au dernier essai : ${d <= 0 ? '−' : '+'}${fmtN(Math.abs(d), 1)} s`, { size:9.6, bold:true, color:d <= 0 ? '#1E8E3E' : '#b3261e' }); f.y += 16; }
+  block('6. Mon analyse : ce que j’ai réussi, ce que je change', s.an, 60);
+  /* cadre de correction */
+  const hC = ev && ev.c ? 66 + NPDF.lines(ev.c, 10, false, PW - 24).length * 13 : 120;
+  secTitle(f, 'Appréciation de l’enseignant (AFL2)', hC + 40);
+  const pg = box(f, hC, { fill:'#ffffff', stroke:'#9aa6b8' }), bw = (PW - 24 - 18) / 4;
+  CCF.AFL2_DEG.forEach((d, i) => { const x = ML + 12 + i * (bw + 6), on = ev && ev.lv === i + 1;
+    pg.rect(x, f.y + 10, bw, 30, { fill:on ? lighten(DCOL[i], 0.75) : '#ffffff', stroke:DCOL[i], lw:on ? 1.6 : 0.8, r:4 });
+    pg.rect(x + 6, f.y + 19, 10, 10, { stroke:'#1d2430', lw:0.8, fill:on ? DCOL[i] : '#ffffff' });
+    pg.text(x + 20, f.y + 22, 'Degré ' + (i + 1), { size:8.4, bold:true, color:DCOL[i] });
+    pg.text(x + 20, f.y + 33, fit(d.replace('Entraînement ', ''), bw - 24, 7.6), { size:7.6 }); });
+  if (ev && ev.c) pg.para(ML + 12, f.y + 48, PW - 24, ev.c, { size:10 });
+  else for (let k = 0; k < 4; k++) pg.line(ML + 12, f.y + 64 + k * 15, NPDF.W - ML - 12, f.y + 64 + k * 15, { color:'#d5dbe5', lw:0.5 });
+  f.y += hC + 8;
+  pdfFoot(doc, [afl(2), 'Données de la situation incluses dans ce PDF : l’enseignant l’importe dans l’appli (📥 Récupérer les saisies ou AFL2 → Situations reçues).'.replace('📥 ', '')]);
+  return NPDF.pack(pkt).then(pl => { doc.data(pl); return { blob:doc.blob(), name:NPDF.fileName(`${CFG.short} - Situation - ${nm} - ${new Date(s.v || s.ts || now()).toISOString().slice(0, 10)}${ev ? ' - corrigé' : ''}.pdf`) }; });
+}
+function myAfl1Any(sid){ try { const b = bestPass(sid); if (b) return b.E; } catch(e){} const d = dgOf(sid); return d ? d.E : null; }
+
+/* ---------- espace enseignant : Suivi et bilans → 📄 PDF élèves (Pronote) ---------- */
+PTABS.pdfe = { n:'PDF élèves (Pronote)', ico:'📄' };
+{ const t = PSECT.bilans.tabs, i = t.indexOf('afl2'); t.splice(i >= 0 ? i + 1 : t.length, 0, 'pdfe'); }
+function profPdfe(){
+  const st = sortedStudents(), data = st.map(s => ({ s, rows:chronoRows(s.id), b:bestPass(s.id) })), nSit = st.reduce((k, s) => k + Object.keys(S.sits?.[s.id] || {}).length, 0);
+  return `<div class="card"><h3 style="margin-top:0">📄 Résultats et situations de travail par Pronote</h3>
+      <ol class="sv-pdfe-steps"><li><b>Vous</b> : un PDF par élève avec ses chronos pris en cours, son meilleur passage, l’évolution de son temps ramené à 175 m et ses manques. À déposer à chaque élève sur Pronote.</li>
+      <li><b>L’élève</b> ouvre le lien du PDF (ou importe le PDF dans l’appli) : « 🎯 Mon entraînement » s’ouvre avec ses résultats. Il identifie son besoin, construit sa situation, fait ses essais puis « 📄 Mon PDF à rendre » et vous le renvoie sur Pronote.</li>
+      <li><b>Vous</b> importez les PDF rendus (ci-dessous) : appréciation AFL2 dans « 🎯 Entraînement AFL2 → Situations reçues », puis « 📄 PDF corrigé » à renvoyer si vous le souhaitez. Vous pouvez aussi annoter le PDF directement dans Pronote.</li></ol>
+      ${appURL() ? `<p class="muted small">Lien des PDF : ${esc(appURL())}</p>` : `<p class="sv-ko"><b>⚠️ Adresse en ligne de l’appli non réglée</b> : sans elle, le PDF n’a pas de lien et l’élève devra importer le PDF dans l’appli. À régler dans <button class="btn small" data-action="tab" data-tab="export">💾 Export & sauvegarde → Réglages</button></p>`}
+      <div class="btn-row"><button class="btn primary sv-big" data-action="pdfeZip">📦 Tous les PDF (un fichier par élève, en ZIP)</button></div></div>
+    <div class="card"><div class="btn-row spread"><div><b>📨 PDF rendus par les élèves</b><div class="muted small">Enregistrez les PDF (ou fichiers .json) rendus sur Pronote, puis importez-les ici, même tous d’un coup. ${nSit} situation(s) reçue(s) pour l’instant.</div></div>
+      <span class="btn-row"><label class="btn primary">📂 Importer les PDF rendus<input type="file" class="sit-imp2" accept=".pdf,.json,application/pdf,application/json" multiple hidden></label><button class="btn" data-action="tab" data-tab="afl2">🎯 Les apprécier</button></span></div></div>
+    <div class="card scroll-x"><table class="tbl"><thead><tr><th>Élève</th><th>Chronos</th><th>Meilleur passage (175 m)</th><th>Situations</th><th></th></tr></thead><tbody>
+    ${data.map(({ s, rows, b }) => `<tr><td class="nm">${band(s.id)}${esc(nameOf(s.id))}</td><td>${rows.length || '—'}</td><td>${b && b.E.tEp != null ? `<b>${CCF.fmtT(b.E.tEp)}</b> <small>L${b.n}</small>` : '—'}</td><td>${Object.keys(S.sits?.[s.id] || {}).length || '—'}</td>
+      <td><button class="btn small" data-action="pdfeOne" data-sid="${s.id}">📄 PDF</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+{ const _vp = viewProf; viewProf = function(){ if (UI.profTab === 'pdfe') return sectHeader('bilans') + profPdfe(); return _vp(); }; }
+/* AFL2 → Situations reçues : import des PDF et PDF corrigé */
+{ const _a2 = profAfl2; profAfl2 = function(){
+    return _a2().replace('class="sit-imp" accept=".json,application/json"', 'class="sit-imp2" accept=".pdf,.json,application/pdf,application/json"')
+      .replace('📨 Situations envoyées par fichier', '📨 Situations rendues (PDF Pronote ou fichier)').replace('leur fichier « …situation….json »', 'leur PDF (📄 Mon PDF à rendre) ou leur fichier .json')
+      .replace(/(<button class="btn small[^"]*" data-action="svSitEvC" data-id="([^"]+)">)/g, '<button class="btn small ghost" data-action="svSitPdfP" data-id="$2">📄 PDF corrigé</button>$1'); }; }
+document.addEventListener('change', async e => { if (!e.target.classList || !e.target.classList.contains('sit-imp2')) return;
+  const files = [...e.target.files]; e.target.value = ''; let ok = 0; const ko = [];
+  for (const f of files) { try { const o = await packetOfFile(f); if (!o || o.k !== 'sit') throw new Error('pas une situation'); await applyPacket(o); ok++; } catch(err){ ko.push(f.name); } }
+  toast(`✓ ${ok} situation(s) importée(s)${ko.length ? ` · ⚠️ non reconnu(s) : ${ko.slice(0, 3).join(', ')}${ko.length > 3 ? '…' : ''}` : ''}`, 5000); rerender(); });
+const findSit = id => { for (const [sid, m] of Object.entries(S.sits || {})) if (m && m[id]) return Object.assign({}, m[id], { sid, cid:S.id }); return null; };
+async function busy(txt, fn){ toast('⏳ ' + txt, 20000); try { await fn(); } catch(e){ console.error(e); toast('⚠️ ' + (e.message || 'Erreur'), 5000); return; } }
+Object.assign(ACT, {
+  pdfeOne: d => busy('Préparation du PDF…', async () => { const r = await resultsPDF(d.sid); toast('✓ PDF prêt'); await NPDF.saveFile(r.blob, r.name); }),
+  pdfeZip: () => busy('Préparation des PDF…', async () => {
+    const st = sortedStudents().filter(s => chronoRows(s.id).length), files = [];
+    if (!st.length) throw new Error('Aucun élève n’a encore de chrono');
+    for (const s of st) { const r = await resultsPDF(s.id); files.push({ name:r.name, bytes:new Uint8Array(await r.blob.arrayBuffer()) }); }
+    toast(`✓ ${files.length} PDF prêts`); await NPDF.saveFile(NPDF.zip(files), NPDF.fileName(`${CFG.short} - PDF élèves - ${className()} - ${new Date().toISOString().slice(0, 10)}.zip`)); }),
+  svSitPdf: () => { const s = sitById(UI.sitId); if (!s) return;
+    busy('Préparation de ton PDF…', async () => { const r = await sitPDF(s, null); s.sent = now(); save(); toast('✓ PDF prêt : dépose-le sur Pronote', 4000); await NPDF.saveFile(r.blob, r.name); rerender(); }); },
+  svSitPdfP: d => { const s = findSit(d.id); if (!s) return; const ev = afl2().ev[d.id] || null;
+    busy('Préparation du PDF corrigé…', async () => { const r = await sitPDF(s, ev || { lv:null, c:'' }); toast('✓ PDF corrigé prêt'); await NPDF.saveFile(r.blob, r.name); }); },
+});
+
+/* =====================================================================
    14. Démarrage (après celui du socle)
    ===================================================================== */
 window.addEventListener('DOMContentLoaded', () => { applyPiliers(); rerender(); });

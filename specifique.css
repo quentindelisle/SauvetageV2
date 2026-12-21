@@ -485,3 +485,8 @@ body.has-navbl main{padding-bottom:84px}
 .fa-tbl th.fa-h small{font-weight:900;font-size:12px}
 .fa-tot td small{display:block;color:var(--grey)}
 @media (max-width:700px){ .fa-row{grid-template-columns:1fr} .fa-seg button{min-width:0;flex:1} }
+
+/* v1.13.0 · PDF élèves (Pronote) */
+.sv-pdfe-steps{margin:6px 0 10px;padding-left:22px;line-height:1.45}
+.sv-pdfe-steps li{margin:4px 0}
+.sv-chr{width:100%}.sv-chr td small{font-weight:400}

@@ -9,6 +9,14 @@ Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.
 - **📅 Mes leçons** : une tuile par leçon (⏱️ = Test S1) → **🧰 Ma leçon**, outils dans l'ordre : ✏️ Programmer la leçon (titre, passages, évaluation, type Test S1 / Parcours, consignes, piliers, temps d'autonomie) → 🗺️ Parcours du jour (P1/P2…, attribution) → 🧭 Temps d'autonomie → ✅ Appel → 🎭 Rôles → 📲 QR → 🏊 Animation · 📖 Piliers du jour → ✍️ Saisie · ⏱ Outils → 📥 Récupérer → 🏁 Bilan.
 - **📊 Suivi et bilans** : Barème AFL1 · Entraînement AFL2 · Résultats · Bilan par leçon · Classement · Fils rouges · Notes · Export & sauvegarde.
 
+## PDF élèves par Pronote (V1.13, `sauvetage/pdf.js`)
+
+- **📊 Suivi et bilans → 📄 PDF élèves (Pronote)** : un PDF par élève (ou tous en ZIP, un fichier par élève) : meilleur passage et barème estimé, **chronos pris en cours** (chrono, pénalités, temps retenu, temps ramené à 175 m, vitesse de nage), **courbe du temps ramené à 175 m** leçon après leçon avec les bandes des degrés (F / G), « où je perds du temps » et ateliers conseillés, puis les étapes de la situation de travail avec **un lien et un QR** qui ouvrent l'appli en mode élève, ses données chargées (`#eleve=…`). Il faut avoir saisi l'adresse en ligne de l'appli (Export & sauvegarde → Réglages).
+- Si le lien ne s'ouvre pas, l'élève importe le PDF lui-même : **📷 Recevoir la leçon → 📂 Importer un fichier** (les données sont cachées dans le PDF). Sur son appareil, sa classe est séparée (`cid~sid`) : une tablette de groupe n'est pas écrasée ; le lien refuse de s'ouvrir sur une tablette enseignant.
+- **🎯 Mon entraînement** affiche « ⏱️ Mes chronos » reçus ; à la fin de la situation : **📄 Mon PDF à rendre (Pronote)** : besoin, atelier, matériel, plan du parcours (ou série), consignes, objectif, essais, analyse et **cadre de correction AFL2** vide (annotable dans Pronote). Le .json et le QR restent possibles.
+- Enseignant : **📂 Importer les PDF rendus** (plusieurs d'un coup, aussi dans AFL2 → Situations reçues) → appréciation AFL2 habituelle → **📄 PDF corrigé** (degré coché + commentaire) à renvoyer.
+- `sauvetage/pdf.js` : générateur PDF sans dépendance (Helvetica WinAnsi, tableaux, graphique, image JPEG du parcours, liens, QR, données cachées `NEPSDATA`), ZIP sans compression.
+
 ## Temps d'autonomie (V1.3)
 
 Dans « Programmer la leçon » ou « 🧭 Temps d'autonomie » : la leçon prévoit un temps où chaque élève travaille **sa** situation de travail (🎯 Mon entraînement). Le QR de la leçon emporte la dernière situation de chaque élève (faite à la maison ou en classe) vers les tablettes ; l'accueil élève affiche « 🧭 Temps d'autonomie » ; les essais chronométrés (rattachés à la leçon) reviennent avec « 📤 Envoyer mes saisies ». L'outil enseignant liste situation, essais, observation en classe et appréciation de la situation (degrés AFL2).
@@ -71,6 +79,7 @@ activite.js        configuration : saisies, piliers par défaut, fils rouges, ba
 specifique.js/.css partie propre au sauvetage (programmation, bibliothèque, éditeur, animation, chrono, piliers)
 sauvetage/         modules repris de la V6.1 : store.js (parcours), schema.js (plan), sim.js (animation), chrono.js
                    + ccf.js (V1.2) : barème de l'épreuve, degrés AFL1/AFL2/AFL3, diagnostic des passages
+                   + pdf.js (V1.13) : PDF élèves (résultats, situation, corrigé) et ZIP
 sw.js, manifest.webmanifest, icons/, .gitlab-ci.yml
 ```
 
