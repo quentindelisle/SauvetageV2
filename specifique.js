@@ -2317,6 +2317,13 @@ function elevePacket(sid){
   p.tg = one(p.tg); p.hist = one(p.hist); p.frs = p.frs ? one(p.frs) : null;
   const x = p.sx; if (x) { x.asg = one(x.asg); ['g', 'dep', 'dg', 'fb', 'ss'].forEach(k => { if (x[k]) x[k] = one(x[k]); }); x.plan = { t:[] }; }
   p.ch = chronoRows(sid).map(packRow);
+  /* v1.14 : TOUTES les données de l'élève (chaque passage : longueurs, obstacles, pénalités, critères) + les parcours,
+     pour que son appareil refasse la même analyse que la tablette (🔍) */
+  p.rs = [];
+  for (let n = 1; n <= S.settings.nbLessons; n++) { const r = res(n, sid); if (!r) continue; const L = LP(n), ids = new Set((r.x || []).filter(Boolean).map(x => x.p));
+    p.rs.push({ n, r:JSON.parse(JSON.stringify(r)), k:L.kind, d:L.tdist, e:L.tent, t:tries(n), ti:L.title || '',
+      par:[...ids].map(id => { const q = (x => parOfPass(n, x))({ p:id }); return q ? packP(q) : null; }).filter(Boolean) }); }
+  p.nl = S.settings.nbLessons;
   return p;
 }
 const eleveLink = payload => { const u = appURL(); return u ? u.replace(/#.*$/, '') + '#eleve=' + payload : ''; };
@@ -2326,6 +2333,10 @@ function applyEleve(p){
   if (!ROOT.role) ROOT.role = 'eleve';
   applySeance(Object.assign({}, p, { k:'seance', cid:p.cid + '~' + p.sid }));
   S.ocid = p.cid; S.chr = p.ch || []; S.chrAt = p.at || now(); S.enm = p.nm || '';
+  if (p.nl) S.settings.nbLessons = Math.max(S.settings.nbLessons, p.nl);
+  (p.rs || []).forEach(o => { S.results[o.n] = S.results[o.n] || {}; S.results[o.n][p.sid] = o.r;
+    const L = lesson(o.n); if (o.n !== p.cur || !L.kind) Object.assign(L, { kind:o.k, tdist:o.d, tent:o.e }); L.tries = o.t; if (o.ti && !L.title) L.title = o.ti;
+    LP(o.n); const have = new Set(L.par.map(q => q.id)); o.par.map(unpackP).forEach(q => { if (!have.has(q.id)) L.par.push(q); }); });
   const sx = p.sx && p.sx.g && p.sx.g[p.sid];
   ROOT.me = { cid:S.id, sid:p.sid, sx:sx || (ROOT.me && ROOT.me.sid === p.sid ? ROOT.me.sx : undefined) };
   save(); go('train'); toast(`👋 ${p.nm || nameOf(p.sid)} : tes résultats sont chargés`, 4000);
@@ -2350,12 +2361,18 @@ window.addEventListener('DOMContentLoaded', () => { const m = location.hash.matc
   setTimeout(async () => { try { await applyPacket(await NPDF.unpack(decodeURIComponent(m[1]))); } catch(e){ toast('⚠️ ' + e.message, 6000); } }, 80); });
 
 /* ---------- « Mon entraînement » : les chronos reçus avec le PDF ---------- */
+function passagesCardHTML(sid){
+  const ls = Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).filter(n => !isTest(n) && res(n, sid));
+  const rows = ls.flatMap(n => Array.from({ length:tries(n) }, (_, k) => passInfo(n, sid, k)).filter(Boolean)); if (!rows.length) return '';
+  return `<div class="card"><h3 style="margin-top:0">🔎 Le détail de mes passages</h3><p class="muted small">Touche un passage : temps de chaque longueur et de chaque obstacle, vitesses, où tu perds du temps, ateliers conseillés.</p>
+    <div class="sv-pass-l">${rows.reverse().map(I => `<button class="btn sv-pass-b" data-action="svPassDet" data-n="${I.n}" data-k="${I.k}"><b>L${I.n} · passage ${I.k + 1}</b><small>${esc(I.p.name)} · ${I.p.n * 25} m</small><span>${CCF.fmtT(I.E.tR)}${I.E.tEp != null ? ` · 175 m : ${CCF.fmtT(I.E.tEp)}` : ''}</span></button>`).join('')}</div></div>`;
+}
 function chronosCardHTML(){
   const L = (S.chr || []).map(unpackRow); if (!L.length) return '';
   return `<div class="card"><h3 style="margin-top:0">⏱️ Mes chronos <small class="muted">· reçus le ${esc(fmtD(S.chrAt))}</small></h3><table class="tbl sv-chr"><thead><tr><th>Leçon · parcours</th><th>Temps retenu</th><th>Ramené à 175 m</th></tr></thead><tbody>
     ${L.map(r => `<tr><td><b>L${r.n} · ${r.k + 1}</b><br><small class="muted">${esc(r.par)}${r.vit != null ? ' · nage ' + fmtN(r.vit, 2) + ' m/s' : ''}</small></td><td><b>${CCF.fmtT(r.tR)}</b>${r.pen ? `<br><small>${CCF.fmtT(r.raw)} + ${r.pen} × 5 s</small>` : ''}${r.nv ? '<br><small class="sv-ko">NV</small>' : ''}</td><td>${r.tEp != null ? CCF.fmtT(r.tEp) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
 }
-{ const _vt = VIEWS.train; VIEWS.train = function(){ _vt(); const h = meOk() ? chronosCardHTML() : ''; if (!h) return;
+{ const _vt = VIEWS.train; VIEWS.train = function(){ _vt(); const me = meOk(), h = me ? chronosCardHTML() + passagesCardHTML(me.sid) : ''; if (!h) return;
     const ref = [...document.querySelectorAll('#main .card')].find(c => c.textContent.includes('Où j’en suis')); if (ref) ref.insertAdjacentHTML('beforebegin', h); }; }
 { const _vs = VIEWS.sit; VIEWS.sit = function(){ _vs(); const b = document.querySelector('#main [data-action="svSitFile"]'); if (!b) return;
     b.insertAdjacentHTML('beforebegin', '<button class="btn green" data-action="svSitPdf">📄 Mon PDF à rendre (Pronote)</button>');
@@ -2427,6 +2444,21 @@ function chartTimes(f, rows, sx){
   const lg = (`Plus haut = plus rapide. Un point par passage, la ligne relie ton meilleur passage de chaque leçon.${thr ? ` Bandes : degrés du temps (${sx === 'F' ? 'filles' : 'garçons'}).` : ''} Parcours plus courts : temps estimé à 175 m.`);
   f.y = pg.para(ML, y1 + 18, PW, lg, { size:7.6, color:'#5b6478' }) + 8;
 }
+function passDetailPDF(f, I){
+  const D = splitData(I.p, I.x), Lo = lossList(I.p, I.x, I.issues), FL = CCF.flat(I.p), x = I.x;
+  sec_(f, `Leçon ${I.n} · passage ${I.k + 1} : ${I.p.name} (${I.p.n * 25} m)`, 120);
+  const pg0 = f.pg; pg0.text(ML, f.y + 2, `Temps retenu ${CCF.fmtT(I.E.tR)}${I.E.pen.n ? ` (chrono ${CCF.fmtT(I.E.raw)} + ${I.E.pen.n} × 5 s)` : ''}${I.E.tEp != null ? ` · ramené à 175 m : ${CCF.fmtT(I.E.tEp)}` : ''}${I.E.tDeg ? ` · degré du temps ${I.E.tDeg}` : ''}`, { size:9.6, bold:true }); f.y += 12;
+  const rows = [];
+  D.rows.forEach(r => { rows.push([{ t:Store.lenLabel(r.li), b:true }, { t:r.t != null ? fmtS(r.t) : '—', b:true }, r.v ? fmtN(r.v, 2) + ' m/s' : '—', r.sw ? fmtN(r.sw, 2) + ' m/s' : '—', '']);
+    FL.forEach((q, i) => { if (q.li !== r.li) return; const pe = x.pe && x.pe[i], pn = pe ? PEN_K.map((t, j) => pe[j] ? (pe[j] > 1 ? pe[j] + ' × ' : '') + t[1].toLowerCase() : '').filter(Boolean).join(', ') : '', pl = CCF.plannedOf(q.o);
+      rows.push(['   ' + Store.TYPES[q.o.type].short + ' à ' + q.o.dist + ' m', x.o && x.o[i] != null ? fmtS(x.o[i] / 10) : '—', '', '', { t:[pn, x.dd && x.dd[i] != null && x.dd[i] < pl ? `${x.dd[i]} / ${pl} m` : ''].filter(Boolean).join(' · '), c:'#b3261e' }]); }); });
+  table(f, [{ t:'Partie', w:150 }, { t:'Temps', w:60, al:'r' }, { t:'Vitesse de sauveteur', w:100, al:'r' }, { t:'Vitesse de nage', w:90, al:'r' }, { t:'Remarque', w:115 }], rows);
+  if (Lo.length) { const pg = f.need(30); pg.text(ML, f.y + 6, 'Où je perds du temps', { size:10.5, bold:true, color:CFG.color }); f.y += 14;
+    Lo.slice(0, 6).forEach(l => { const pg = f.need(26); pg.circle(ML + 5, f.y + 6, 2.4, { fill:CFG.accent });
+      f.y = pg.para(ML + 14, f.y - 1, PW - 80, `${l.where} : ${l.what}`, { size:9 }) ; pg.text(NPDF.W - ML, f.y - 3, `≈ ${fmtN(l.s, 1)} s`, { size:9, bold:true, color:'#b3261e', align:'right' }); f.y += 4; }); }
+  f.y += 6;
+}
+const sec_ = (f, t, h) => secTitle(f, t, h);
 async function resultsPDF(sid){
   const pk = elevePacket(sid), payload = await NPDF.pack(pk), url = eleveLink(payload), nm = fullName(sid), sx = sexOf(sid);
   const doc = NPDF.doc({ title:`${CFG.name} - Mes résultats - ${nm}`, author:CFG.author || '', creator:`${CFG.name} v${APP_VERSION} (N'EPS)` });
@@ -2468,6 +2500,9 @@ async function resultsPDF(sid){
     rows.map(r => ['L' + r.n, dateC(r.ts), r.k + 1, r.par, CCF.fmtT(r.raw), r.pen ? r.pen + ' × 5 s' : '—', { t:CCF.fmtT(r.tR) + (r.nv ? ' NV' : ''), b:true }, r.tEp != null ? CCF.fmtT(r.tEp) : '—', r.vit != null ? fmtN(r.vit, 2) + ' m/s' : '—']));
   else { f.pg.text(ML, f.y + 10, 'Aucun chrono enregistré pour l’instant.', { size:9.6, color:'#5b6478' }); f.y += 24; }
   chartTimes(f, rows, sx);
+  /* détail des passages de la dernière leçon : longueurs, obstacles, où le temps se perd */
+  const lastN = [...nonTest()].reverse().find(n => Array.from({ length:tries(n) }, (_, k) => passInfo(n, sid, k)).some(Boolean));
+  if (lastN) Array.from({ length:tries(lastN) }, (_, k) => passInfo(lastN, sid, k)).filter(Boolean).forEach(I => passDetailPDF(f, I));
   /* manques */
   const LI = latestIssues(sid);
   if (LI && LI.list.length) {
@@ -2566,6 +2601,7 @@ Object.assign(ACT, {
     if (!st.length) throw new Error('Aucun élève n’a encore de chrono');
     for (const s of st) { const r = await resultsPDF(s.id); files.push({ name:r.name, bytes:new Uint8Array(await r.blob.arrayBuffer()) }); }
     toast(`✓ ${files.length} PDF prêts`); await NPDF.saveFile(NPDF.zip(files), NPDF.fileName(`${CFG.short} - PDF élèves - ${className()} - ${new Date().toISOString().slice(0, 10)}.zip`)); }),
+  svPassDet: d => { const me = meOk(), sid = me ? me.sid : UI.sid, I = sid && passInfo(+d.n, sid, +d.k); if (I) showAnalysis(I, sid); },
   svSitPdf: () => { const s = sitById(UI.sitId); if (!s) return;
     busy('Préparation de ton PDF…', async () => { const r = await sitPDF(s, null); s.sent = now(); save(); toast('✓ PDF prêt : dépose-le sur Pronote', 4000); await NPDF.saveFile(r.blob, r.name); rerender(); }); },
   svSitPdfP: d => { const s = findSit(d.id); if (!s) return; const ev = afl2().ev[d.id] || null;

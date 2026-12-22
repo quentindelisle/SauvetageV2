@@ -490,3 +490,4 @@ body.has-navbl main{padding-bottom:84px}
 .sv-pdfe-steps{margin:6px 0 10px;padding-left:22px;line-height:1.45}
 .sv-pdfe-steps li{margin:4px 0}
 .sv-chr{width:100%}.sv-chr td small{font-weight:400}
+.sv-pass-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.sv-pass-b{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;height:auto;padding:10px 12px}.sv-pass-b small{font-weight:400}
