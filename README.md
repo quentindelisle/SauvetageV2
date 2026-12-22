@@ -11,6 +11,7 @@ Quentin Delisle · N'EPS numérique. Reconstruite sur le socle du **Kit N'EPS 1.
 
 ## PDF élèves par Pronote (V1.13, `sauvetage/pdf.js`)
 
+- **V1.14.1 : le code enseignant n'est plus dans les PDF des élèves.** Changer le code si des PDF ont été envoyés avec une version précédente.
 - **V1.14 : l'élève reçoit TOUTES ses données** : chaque passage de chaque leçon (temps de chaque longueur et de chaque obstacle, pénalités, apnée / remorquage, critères) et les parcours. Son appareil refait la même analyse que la tablette : « 🔎 Le détail de mes passages » dans Mon entraînement (bouton par passage → barème, vitesses, temps de passage, où il perd du temps, ateliers conseillés, temps de chaque obstacle) ; ses manques sont calculés sur ses vrais passages. Le PDF de résultats contient aussi le détail des passages de la dernière leçon.
 
 - **📊 Suivi et bilans → 📄 PDF élèves (Pronote)** : un PDF par élève (ou tous en ZIP, un fichier par élève) : meilleur passage et barème estimé, **chronos pris en cours** (chrono, pénalités, temps retenu, temps ramené à 175 m, vitesse de nage), **courbe du temps ramené à 175 m** leçon après leçon avec les bandes des degrés (F / G), « où je perds du temps » et ateliers conseillés, puis les étapes de la situation de travail avec **un lien et un QR** qui ouvrent l'appli en mode élève, ses données chargées (`#eleve=…`). Il faut avoir saisi l'adresse en ligne de l'appli (Export & sauvegarde → Réglages).

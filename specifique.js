@@ -2313,6 +2313,7 @@ const unpackRow = a => ({ n:a[0], k:a[1], par:a[2], raw:a[3], pen:a[4], tR:a[5],
 function elevePacket(sid){
   const p = buildSeance(curLesson()), one = o => o && o[sid] != null ? { [sid]:o[sid] } : {};
   Object.assign(p, { k:'eleve', sid, nm:fullName(sid), at:now(), rt:0, ro:null, pp:null, bc:null });
+  delete p.pin;   // v1.14.1 : le code enseignant ne part jamais chez l'élève
   p.st = p.st.filter(a => a[0] === sid).map(a => [a[0], a[1], a[2], 0]);
   p.tg = one(p.tg); p.hist = one(p.hist); p.frs = p.frs ? one(p.frs) : null;
   const x = p.sx; if (x) { x.asg = one(x.asg); ['g', 'dep', 'dg', 'fb', 'ss'].forEach(k => { if (x[k]) x[k] = one(x[k]); }); x.plan = { t:[] }; }
@@ -2331,7 +2332,7 @@ function applyEleve(p){
   if (p.a && p.a !== CFG.id) throw new Error(`Ce fichier vient d'une autre appli (${p.an || p.a})`);
   if (isProf()) throw new Error('Ce PDF est celui d’un élève : à ouvrir sur son téléphone ou son ordinateur (pour essayer : fenêtre de navigation privée)');
   if (!ROOT.role) ROOT.role = 'eleve';
-  applySeance(Object.assign({}, p, { k:'seance', cid:p.cid + '~' + p.sid }));
+  applySeance(Object.assign({}, p, { k:'seance', cid:p.cid + '~' + p.sid, pin:null }));   // PDF d'avant la v1.14.1 : code ignoré
   S.ocid = p.cid; S.chr = p.ch || []; S.chrAt = p.at || now(); S.enm = p.nm || '';
   if (p.nl) S.settings.nbLessons = Math.max(S.settings.nbLessons, p.nl);
   (p.rs || []).forEach(o => { S.results[o.n] = S.results[o.n] || {}; S.results[o.n][p.sid] = o.r;
